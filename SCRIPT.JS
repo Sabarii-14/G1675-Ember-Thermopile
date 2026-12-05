@@ -16,6 +16,7 @@ const conveyors = [
 ];
 const embers = [];
 let emberSpawnTimer = 1.5;
+let gameTime = 0;
 const WALLS = [
   { x: 24, y: 70, w: 912, h: 18 },
   { x: 24, y: 70, w: 18, h: 558 },
@@ -202,7 +203,38 @@ function drawConveyor(conveyor) {
       ctx.fillRect(conveyor.x + 6, y, conveyor.w - 12, 3);
     }
   }
+  const direction = conveyor.baseDir * gameState.conveyorDirection;
+  const spacing = 26;
+  const travel = (gameTime * direction * conveyor.speed) % spacing;
+  const offset = (travel + spacing) % spacing;
+  ctx.strokeStyle = "#d18b53";
+  ctx.lineWidth = 2;
+  if (conveyor.axis === "x") {
+    for (let x = conveyor.x + 7 + offset; x < conveyor.x + conveyor.w - 8; x += spacing) {
+      drawChevron(x, conveyor.y + conveyor.h / 2, "x", direction);
+    }
+  } else {
+    for (let y = conveyor.y + 7 + offset; y < conveyor.y + conveyor.h - 8; y += spacing) {
+      drawChevron(conveyor.x + conveyor.w / 2, y, "y", direction);
+    }
+  }
   ctx.lineWidth = 1;
+}
+
+function drawChevron(x, y, axis, direction) {
+  ctx.beginPath();
+  if (axis === "x") {
+    const tip = x + direction * 5;
+    ctx.moveTo(tip - direction * 5, y - 5);
+    ctx.lineTo(tip, y);
+    ctx.lineTo(tip - direction * 5, y + 5);
+  } else {
+    const tip = y + direction * 5;
+    ctx.moveTo(x - 5, tip - direction * 5);
+    ctx.lineTo(x, tip);
+    ctx.lineTo(x + 5, tip - direction * 5);
+  }
+  ctx.stroke();
 }
 
 function drawEmber(ember) {
@@ -311,6 +343,7 @@ function render() {
 }
 
 function update(dt) {
+  gameTime += dt;
   if (gameState.chamberCleared) return;
   updatePlayer(dt);
   if (gameState.doorUnlocked) blastDoor.openProgress = Math.min(1, blastDoor.openProgress + dt / 1.5);
