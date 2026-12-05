@@ -106,17 +106,40 @@ function drawHearth() {
 }
 
 function drawEmber(ember) {
-  ctx.shadowColor = "#ff8b38";
+  const heat = Math.max(0, Math.min(1, ember.temp / ember.maxTemp));
+  const color = emberColor(heat);
+  ctx.shadowColor = color;
   ctx.shadowBlur = 18;
-  ctx.fillStyle = "#fff3b0";
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(ember.x, ember.y, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.fillStyle = "#ff5e1a";
+  ctx.fillStyle = heat > 0.65 ? "#fff3b0" : "#ff5e1a";
   ctx.beginPath();
   ctx.arc(ember.x - 2, ember.y + 2, 3, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function emberColor(heat) {
+  const stops = [
+    { at: 0, color: [104, 35, 29] },
+    { at: 0.35, color: [255, 94, 26] },
+    { at: 0.72, color: [255, 164, 54] },
+    { at: 1, color: [255, 243, 176] }
+  ];
+  let lower = stops[0];
+  let upper = stops[stops.length - 1];
+  for (let index = 1; index < stops.length; index++) {
+    if (heat <= stops[index].at) {
+      lower = stops[index - 1];
+      upper = stops[index];
+      break;
+    }
+  }
+  const amount = (heat - lower.at) / (upper.at - lower.at);
+  const rgb = lower.color.map((channel, index) => Math.round(channel + (upper.color[index] - channel) * amount));
+  return `rgb(${rgb.join(",")})`;
 }
 
 function drawRoom() {
@@ -177,6 +200,14 @@ function render() {
 
 function update(dt) {
   updatePlayer(dt);
+  embers.forEach((ember) => { ember.temp -= ember.decayRate * dt; });
+  for (let index = embers.length - 1; index >= 0; index--) {
+    if (embers[index].temp <= 0) embers.splice(index, 1);
+  }
+  if (gameState.player.heldEmber) {
+    gameState.player.heldEmber.temp -= gameState.player.heldEmber.decayRate * dt;
+    if (gameState.player.heldEmber.temp <= 0) gameState.player.heldEmber = null;
+  }
   emberSpawnTimer -= dt;
   if (emberSpawnTimer <= 0) {
     if (embers.length === 0 && !gameState.player.heldEmber) spawnEmber();
