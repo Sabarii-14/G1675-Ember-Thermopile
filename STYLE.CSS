@@ -46,11 +46,16 @@ canvas {
   display: block;
   width: min(100%, 960px);
   height: auto;
+  max-height: 72vh;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
   margin: 0 auto;
   border: 1px solid #55463b;
   border-radius: 5px;
   background: #201b18;
   box-shadow: 0 18px 55px #0009, 0 0 35px #a9431730;
+  image-rendering: auto;
+  touch-action: none;
 }
 
 .controls-hint {
@@ -70,7 +75,46 @@ kbd {
   font-size: 11px;
 }
 
+.touch-controls { display: none; }
+
 @media (max-width: 600px) {
   .game-shell { padding: 18px 10px; }
   .controls-hint { font-size: 11px; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touch-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: min(100%, 960px);
+    margin: 10px auto 0;
+    gap: 16px;
+    touch-action: none;
+    user-select: none;
+  }
+  .touch-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(2, 42px);
+    gap: 3px;
+  }
+  .touch-dpad button,
+  .touch-actions button {
+    min-width: 44px;
+    min-height: 42px;
+    border: 1px solid #685743;
+    border-radius: 8px;
+    background: #242725eF;
+    color: #f0c69e;
+    font: 700 14px "Trebuchet MS", sans-serif;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-up { grid-column: 2; grid-row: 1; }
+  .touch-left { grid-column: 1; grid-row: 2; }
+  .touch-down { grid-column: 2; grid-row: 2; }
+  .touch-right { grid-column: 3; grid-row: 2; }
+  .touch-actions { display: flex; gap: 8px; }
+  .touch-actions button { padding: 0 12px; font-size: 11px; }
 }

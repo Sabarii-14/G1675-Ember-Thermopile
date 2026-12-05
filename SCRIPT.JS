@@ -1,8 +1,12 @@
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
-const WIDTH = canvas.width;
-const HEIGHT = canvas.height;
+const WIDTH = 960;
+const HEIGHT = 640;
+const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(WIDTH * pixelRatio);
+canvas.height = Math.round(HEIGHT * pixelRatio);
+ctx.scale(pixelRatio, pixelRatio);
 const keys = new Set();
 const hearth = { x: 480, y: 337, w: 76, h: 62 };
 const blastDoor = { x: 450, y: 577, w: 60, h: 35, openProgress: 0 };
@@ -194,6 +198,24 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener("blur", () => keys.clear());
 canvas.addEventListener("pointerdown", handleCanvasPointer);
+document.querySelectorAll("[data-game-key], [data-game-action]").forEach((button) => {
+  const movementKey = button.dataset.gameKey;
+  const action = button.dataset.gameAction;
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (gameState.screen !== "game") return;
+    button.setPointerCapture(event.pointerId);
+    if (movementKey) keys.add(movementKey);
+    else if (action === "interact") interact();
+    else if (action === "toss") tossEmber();
+  });
+  const release = () => {
+    if (movementKey) keys.delete(movementKey);
+  };
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("lostpointercapture", release);
+});
 
 function startGame(levelNumber) {
   loadLevel(levelNumber || gameState.level);

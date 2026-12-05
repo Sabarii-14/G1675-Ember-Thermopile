@@ -14,6 +14,18 @@
       <h1>Ember <span>Thermopile</span></h1>
     </header>
     <canvas id="game" width="960" height="640" aria-label="Ember Thermopile game canvas"></canvas>
+    <nav class="touch-controls" aria-label="Touch game controls">
+      <div class="touch-dpad">
+        <button type="button" class="touch-up" data-game-key="arrowup" aria-label="Move up">▲</button>
+        <button type="button" class="touch-left" data-game-key="arrowleft" aria-label="Move left">◀</button>
+        <button type="button" class="touch-down" data-game-key="arrowdown" aria-label="Move down">▼</button>
+        <button type="button" class="touch-right" data-game-key="arrowright" aria-label="Move right">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button type="button" data-game-action="interact">INTERACT</button>
+        <button type="button" data-game-action="toss">TOSS</button>
+      </div>
+    </nav>
     <p class="controls-hint">Move with <kbd>WASD</kbd> or <kbd>↑ ↓ ← →</kbd> · Interact with <kbd>E</kbd>/<kbd>Space</kbd> · Toss ember with <kbd>F</kbd></p>
   </main>
   <script src="SCRIPT.JS"></script>
