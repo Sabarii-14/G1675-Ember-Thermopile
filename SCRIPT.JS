@@ -10,6 +10,10 @@ const thermopiles = [
   { x: 206, y: 250, w: 46, h: 58, charge: 0 },
   { x: 754, y: 250, w: 46, h: 58, charge: 0 }
 ];
+const conveyors = [
+  { x: 350, y: 435, w: 130, h: 52, axis: "x", baseDir: 1, speed: 54 },
+  { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }
+];
 const embers = [];
 let emberSpawnTimer = 1.5;
 const WALLS = [
@@ -55,6 +59,21 @@ function canMoveTo(x, y) {
   return !WALLS.some((wall) => overlaps(box, wall)) && (gameState.doorUnlocked && blastDoor.openProgress >= 1 || !overlaps(box, doorBox));
 }
 
+function conveyorForce(box) {
+  const force = { x: 0, y: 0 };
+  conveyors.forEach((conveyor) => {
+    if (!overlaps(box, conveyor)) return;
+    const direction = conveyor.baseDir * gameState.conveyorDirection * conveyor.speed;
+    force[conveyor.axis] += direction;
+  });
+  return force;
+}
+
+function canObjectMoveTo(object, x, y) {
+  const box = { x: x - object.w / 2, y: y - object.h / 2, w: object.w, h: object.h };
+  return !WALLS.some((wall) => overlaps(box, wall));
+}
+
 function updatePlayer(dt) {
   const player = gameState.player;
   let dx = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
@@ -63,9 +82,10 @@ function updatePlayer(dt) {
     dx *= Math.SQRT1_2;
     dy *= Math.SQRT1_2;
   }
-  const nextX = player.x + dx * player.speed * dt;
+  const force = conveyorForce({ x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h });
+  const nextX = player.x + (dx * player.speed + force.x) * dt;
   if (canMoveTo(nextX, player.y)) player.x = nextX;
-  const nextY = player.y + dy * player.speed * dt;
+  const nextY = player.y + (dy * player.speed + force.y) * dt;
   if (canMoveTo(player.x, nextY)) player.y = nextY;
 }
 
@@ -166,6 +186,25 @@ function drawBlastDoor() {
   ctx.fill();
 }
 
+function drawConveyor(conveyor) {
+  ctx.fillStyle = "#141819";
+  ctx.fillRect(conveyor.x, conveyor.y, conveyor.w, conveyor.h);
+  ctx.strokeStyle = "#59605d";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(conveyor.x + 2, conveyor.y + 2, conveyor.w - 4, conveyor.h - 4);
+  ctx.fillStyle = "#333a39";
+  if (conveyor.axis === "x") {
+    for (let x = conveyor.x + 8; x < conveyor.x + conveyor.w; x += 16) {
+      ctx.fillRect(x, conveyor.y + 6, 3, conveyor.h - 12);
+    }
+  } else {
+    for (let y = conveyor.y + 8; y < conveyor.y + conveyor.h; y += 16) {
+      ctx.fillRect(conveyor.x + 6, y, conveyor.w - 12, 3);
+    }
+  }
+  ctx.lineWidth = 1;
+}
+
 function drawEmber(ember) {
   const heat = Math.max(0, Math.min(1, ember.temp / ember.maxTemp));
   const color = emberColor(heat);
@@ -227,6 +266,7 @@ function drawRoom() {
   });
   drawHearth();
   thermopiles.forEach(drawThermopile);
+  conveyors.forEach(drawConveyor);
   embers.forEach(drawEmber);
   drawBlastDoor();
   ctx.fillStyle = "#cf8b45";
@@ -285,6 +325,13 @@ function update(dt) {
     gameState.player.heldEmber.temp -= gameState.player.heldEmber.decayRate * dt;
     if (gameState.player.heldEmber.temp <= 0) gameState.player.heldEmber = null;
   }
+  embers.forEach((ember) => {
+    const force = conveyorForce({ x: ember.x - ember.w / 2, y: ember.y - ember.h / 2, w: ember.w, h: ember.h });
+    const nextX = ember.x + force.x * dt;
+    if (canObjectMoveTo(ember, nextX, ember.y)) ember.x = nextX;
+    const nextY = ember.y + force.y * dt;
+    if (canObjectMoveTo(ember, ember.x, nextY)) ember.y = nextY;
+  });
   emberSpawnTimer -= dt;
   if (emberSpawnTimer <= 0) {
     if (embers.length === 0 && !gameState.player.heldEmber) spawnEmber();
