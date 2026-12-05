@@ -36,13 +36,14 @@ const gameState = window.gameState = {
   ambientTemp: 20,
   doorUnlocked: false,
   chamberCleared: false,
-  player: { x: 95, y: 540, w: 22, h: 28, speed: 190, heldEmber: null }
+  player: { x: 95, y: 540, w: 22, h: 28, speed: 190, facingX: 1, facingY: 0, heldEmber: null }
 };
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
   if (!keys.has(key) && ["e", " "].includes(key)) interact();
+  if (!keys.has(key) && key === "f") tossEmber();
   keys.add(key);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -92,11 +93,59 @@ function updatePlayer(dt) {
     dx *= Math.SQRT1_2;
     dy *= Math.SQRT1_2;
   }
+  if (dx || dy) {
+    player.facingX = dx;
+    player.facingY = dy;
+  }
   const force = conveyorForce({ x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h });
   const nextX = player.x + (dx * player.speed + force.x) * dt;
   if (canMoveTo(nextX, player.y)) player.x = nextX;
   const nextY = player.y + (dy * player.speed + force.y) * dt;
   if (canMoveTo(player.x, nextY)) player.y = nextY;
+}
+
+function tossEmber() {
+  const player = gameState.player;
+  if (!player.heldEmber) return;
+  const ember = player.heldEmber;
+  ember.x = player.x + player.facingX * 20;
+  ember.y = player.y + player.facingY * 20;
+  ember.vx = player.facingX * 270;
+  ember.vy = player.facingY * 270;
+  ember.tossed = true;
+  ember.zoneLock = null;
+  embers.push(ember);
+  player.heldEmber = null;
+}
+
+function transportTossedEmber(ember) {
+  const itemBox = { x: ember.x - ember.w / 2, y: ember.y - ember.h / 2, w: ember.w, h: ember.h };
+  const nodeIndex = thermopiles.findIndex((node) =>
+    node.charge < 100 && overlaps(itemBox, { x: node.x - 27, y: node.y - 20, w: 54, h: 54 })
+  );
+  if (nodeIndex !== -1) {
+    const node = thermopiles[nodeIndex];
+    const deltaT = Math.max(0, ember.temp - gameState.ambientTemp);
+    node.charge = Math.min(100, node.charge + deltaT * 0.65);
+    if (deltaT > 0) triggerActivation();
+    if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
+    return true;
+  }
+  const station = bellows.find((candidate) =>
+    overlaps(itemBox, { x: candidate.x - 27, y: candidate.y - 20, w: 54, h: 48 })
+  );
+  if (station && ember.zoneLock !== station) {
+    ember.temp = ember.maxTemp;
+    ember.vx *= 0.35;
+    ember.vy *= 0.35;
+    ember.zoneLock = station;
+    station.pulse = 1;
+  } else if (ember.zoneLock && !bellows.some((candidate) =>
+    overlaps(itemBox, { x: candidate.x - 27, y: candidate.y - 20, w: 54, h: 48 })
+  )) {
+    ember.zoneLock = null;
+  }
+  return false;
 }
 
 function spawnEmber() {
@@ -443,11 +492,19 @@ function update(dt) {
   }
   embers.forEach((ember) => {
     const force = conveyorForce({ x: ember.x - ember.w / 2, y: ember.y - ember.h / 2, w: ember.w, h: ember.h });
-    const nextX = ember.x + force.x * dt;
+  const nextX = ember.x + ((ember.vx || 0) + force.x) * dt;
     if (canObjectMoveTo(ember, nextX, ember.y)) ember.x = nextX;
-    const nextY = ember.y + force.y * dt;
+  else ember.vx = 0;
+  const nextY = ember.y + ((ember.vy || 0) + force.y) * dt;
     if (canObjectMoveTo(ember, ember.x, nextY)) ember.y = nextY;
+  else ember.vy = 0;
+  const friction = Math.pow(0.035, dt);
+  ember.vx = (ember.vx || 0) * friction;
+  ember.vy = (ember.vy || 0) * friction;
   });
+  for (let index = embers.length - 1; index >= 0; index--) {
+  if (embers[index].tossed && transportTossedEmber(embers[index])) embers.splice(index, 1);
+  }
   emberSpawnTimer -= dt;
   if (emberSpawnTimer <= 0) {
     if (embers.length === 0 && !gameState.player.heldEmber) spawnEmber();
