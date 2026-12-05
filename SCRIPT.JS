@@ -32,6 +32,9 @@ let emberSpawnTimer = 1.5;
 let gameTime = 0;
 let ashEmissionTimer = 0;
 let sparkEmissionTimer = 0;
+let cameraShake = 0;
+let hitStopTimer = 0;
+let hitStopFlash = 0;
 const WALLS = [
   { x: 24, y: 70, w: 912, h: 18 },
   { x: 24, y: 70, w: 18, h: 558 },
@@ -64,6 +67,9 @@ function triggerActivation() {
   gameState.activationCount++;
   if (gameState.activationCount % 3 === 0) {
     gameState.conveyorDirection *= -1;
+    cameraShake = Math.max(cameraShake, 0.16);
+    hitStopTimer = Math.max(hitStopTimer, 0.04);
+    hitStopFlash = 0.08;
     conveyors.forEach((conveyor) => {
       for (let index = 0; index < 12; index++) {
         const along = (index + Math.random()) / 12;
@@ -183,6 +189,11 @@ function transportTossedEmber(ember) {
   if (nodeIndex !== -1) {
     const node = thermopiles[nodeIndex];
     const deltaT = Math.max(0, ember.temp - gameState.ambientTemp);
+    if (ember.temp > 85) {
+      cameraShake = Math.max(cameraShake, 0.16);
+      hitStopTimer = Math.max(hitStopTimer, 0.04);
+      hitStopFlash = 0.08;
+    }
     node.charge = Math.min(100, node.charge + deltaT * 0.65);
     if (deltaT > 0) triggerActivation();
     if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
@@ -546,10 +557,20 @@ function drawPlayer() {
 }
 
 function render() {
+  const shake = Math.min(8, cameraShake * 50);
+  const shakeX = shake * Math.sin(gameTime * 83);
+  const shakeY = shake * Math.cos(gameTime * 67);
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
   drawRoom();
   drawPlayer();
   drawForgeLighting();
+  ctx.restore();
   drawHUD();
+  if (hitStopFlash > 0) {
+    ctx.fillStyle = `rgba(255, 232, 198, ${Math.min(0.16, hitStopFlash * 1.8)})`;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
   if (gameState.chamberCleared) {
     ctx.fillStyle = "#090b0ddd";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -730,7 +751,10 @@ let previousTime = 0;
 function gameLoop(timestamp) {
   const dt = previousTime === 0 ? 0 : Math.min((timestamp - previousTime) / 1000, 0.05);
   previousTime = timestamp;
-  update(dt);
+  hitStopTimer = Math.max(0, hitStopTimer - dt);
+  hitStopFlash = Math.max(0, hitStopFlash - dt);
+  cameraShake = Math.max(0, cameraShake - dt);
+  if (hitStopTimer === 0) update(dt);
   render();
   requestAnimationFrame(gameLoop);
 }
