@@ -14,6 +14,10 @@ const bellows = [
   { x: 330, y: 520, w: 52, h: 34, cooldown: 0, pulse: 0 },
   { x: 700, y: 520, w: 52, h: 34, cooldown: 0, pulse: 0 }
 ];
+const forgeLevers = [
+  { x: 510, y: 268, w: 24, h: 36, cooldown: 0, pull: 0 },
+  { x: 520, y: 505, w: 24, h: 36, cooldown: 0, pull: 0 }
+];
 const conveyors = [
   { x: 350, y: 435, w: 130, h: 52, axis: "x", baseDir: 1, speed: 54 },
   { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }
@@ -158,6 +162,14 @@ function isNear(a, b, distance) {
 
 function interact() {
   const player = gameState.player;
+  const lever = forgeLevers.find((candidate) => isNear(player, candidate, 40));
+  if (lever) {
+    if (lever.cooldown > 0) return;
+    lever.cooldown = 0.6;
+    lever.pull = 1;
+    triggerActivation();
+    return;
+  }
   if (player.heldEmber) {
     const node = thermopiles.find((candidate) => candidate.charge < 100 && isNear(player, candidate, 42));
     if (node) {
@@ -261,6 +273,32 @@ function drawBellows(station) {
   ctx.textAlign = "center";
   ctx.font = "9px Trebuchet MS, sans-serif";
   ctx.fillText(station.cooldown > 0 ? "AIRING" : "BELLOWS  [E]", station.x, station.y + 47);
+}
+
+function drawForgeLever(lever, index) {
+  const pull = lever.pull;
+  ctx.fillStyle = "#191b1a";
+  ctx.fillRect(lever.x - 15, lever.y + 13, 30, 17);
+  ctx.fillStyle = "#676a65";
+  ctx.fillRect(lever.x - 11, lever.y - 7, 22, 23);
+  ctx.fillStyle = "#a9a393";
+  ctx.fillRect(lever.x - 8, lever.y - 4, 16, 3);
+  ctx.fillStyle = "#392e25";
+  ctx.fillRect(lever.x - 2, lever.y - 23, 4, 22);
+  ctx.save();
+  ctx.translate(lever.x, lever.y - 19);
+  ctx.rotate(-0.65 + pull * 1.1);
+  ctx.fillStyle = "#ad7544";
+  ctx.fillRect(-3, -15, 6, 18);
+  ctx.fillStyle = "#e0b375";
+  ctx.beginPath();
+  ctx.arc(0, -15, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = "#b9aa96";
+  ctx.textAlign = "center";
+  ctx.font = "9px Trebuchet MS, sans-serif";
+  ctx.fillText(`PULSE LEVER ${index + 1}  [E]`, lever.x, lever.y + 40);
 }
 
 function drawBlastDoor() {
@@ -393,6 +431,7 @@ function drawRoom() {
   drawHearth();
   thermopiles.forEach(drawThermopile);
   bellows.forEach(drawBellows);
+  forgeLevers.forEach(drawForgeLever);
   conveyors.forEach(drawConveyor);
   embers.forEach(drawEmber);
   drawBlastDoor();
@@ -481,6 +520,10 @@ function update(dt) {
   bellows.forEach((station) => {
     station.cooldown = Math.max(0, station.cooldown - dt);
     station.pulse = Math.max(0, station.pulse - dt * 2.5);
+  });
+  forgeLevers.forEach((lever) => {
+    lever.cooldown = Math.max(0, lever.cooldown - dt);
+    lever.pull = Math.max(0, lever.pull - dt * 3);
   });
   embers.forEach((ember) => { ember.temp -= ember.decayRate * dt; });
   for (let index = embers.length - 1; index >= 0; index--) {
