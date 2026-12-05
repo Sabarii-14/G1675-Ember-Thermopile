@@ -10,6 +10,10 @@ const thermopiles = [
   { x: 206, y: 250, w: 46, h: 58, charge: 0 },
   { x: 754, y: 250, w: 46, h: 58, charge: 0 }
 ];
+const bellows = [
+  { x: 330, y: 520, w: 52, h: 34, cooldown: 0, pulse: 0 },
+  { x: 700, y: 520, w: 52, h: 34, cooldown: 0, pulse: 0 }
+];
 const conveyors = [
   { x: 350, y: 435, w: 130, h: 52, axis: "x", baseDir: 1, speed: 54 },
   { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }
@@ -115,12 +119,29 @@ function interact() {
       if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
       return;
     }
+    const station = bellows.find((candidate) => isNear(player, candidate, 42));
+    if (station) {
+      if (station.cooldown > 0) return;
+      player.heldEmber.temp = player.heldEmber.maxTemp;
+      station.cooldown = 1.25;
+      station.pulse = 1;
+      triggerActivation();
+      return;
+    }
     embers.push({
       ...player.heldEmber,
       x: player.x + 18,
       y: player.y + 3
     });
     player.heldEmber = null;
+    return;
+  }
+  const station = bellows.find((candidate) => isNear(player, candidate, 42));
+  if (station) {
+    if (station.cooldown > 0) return;
+    station.cooldown = 1.25;
+    station.pulse = 1;
+    triggerActivation();
     return;
   }
   const index = embers.findIndex((ember) => isNear(player, ember, 34));
@@ -173,6 +194,24 @@ function drawThermopile(node, index) {
   ctx.fillStyle = "#eee1cb";
   ctx.font = "9px Trebuchet MS, sans-serif";
   ctx.fillText(`${Math.floor(node.charge)}%`, node.x, node.y + 55);
+}
+
+function drawBellows(station) {
+  const lift = station.pulse * 5;
+  ctx.fillStyle = "#191b1a";
+  ctx.fillRect(station.x - 29, station.y + 13, 58, 22);
+  ctx.fillStyle = "#554c41";
+  ctx.fillRect(station.x - 24, station.y - 7 - lift, 48, 21 + lift);
+  ctx.fillStyle = "#9c7654";
+  ctx.fillRect(station.x - 19, station.y - 3 - lift, 38, 4);
+  ctx.fillStyle = "#323b3a";
+  ctx.fillRect(station.x - 6, station.y - 20 - lift, 12, 14);
+  ctx.fillStyle = "#d08c53";
+  ctx.fillRect(station.x - 2, station.y - 19 - lift, 4, 9);
+  ctx.fillStyle = "#d4c2aa";
+  ctx.textAlign = "center";
+  ctx.font = "9px Trebuchet MS, sans-serif";
+  ctx.fillText(station.cooldown > 0 ? "AIRING" : "BELLOWS  [E]", station.x, station.y + 47);
 }
 
 function drawBlastDoor() {
@@ -304,6 +343,7 @@ function drawRoom() {
   });
   drawHearth();
   thermopiles.forEach(drawThermopile);
+  bellows.forEach(drawBellows);
   conveyors.forEach(drawConveyor);
   embers.forEach(drawEmber);
   drawBlastDoor();
@@ -389,6 +429,10 @@ function update(dt) {
   if (gameState.doorUnlocked && gameState.player.y > 597 && Math.abs(gameState.player.x - 480) < 34) {
     gameState.chamberCleared = true;
   }
+  bellows.forEach((station) => {
+    station.cooldown = Math.max(0, station.cooldown - dt);
+    station.pulse = Math.max(0, station.pulse - dt * 2.5);
+  });
   embers.forEach((ember) => { ember.temp -= ember.decayRate * dt; });
   for (let index = embers.length - 1; index >= 0; index--) {
     if (embers[index].temp <= 0) embers.splice(index, 1);
