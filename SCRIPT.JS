@@ -4,6 +4,9 @@ const ctx = canvas.getContext("2d");
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const keys = new Set();
+const hearth = { x: 480, y: 337, w: 76, h: 62 };
+const embers = [];
+let emberSpawnTimer = 1.5;
 const WALLS = [
   { x: 24, y: 70, w: 912, h: 18 },
   { x: 24, y: 70, w: 18, h: 558 },
@@ -18,12 +21,13 @@ const gameState = window.gameState = {
   conveyorDirection: 1,
   ambientTemp: 20,
   doorUnlocked: false,
-  player: { x: 95, y: 540, w: 22, h: 28, speed: 190 }
+  player: { x: 95, y: 540, w: 22, h: 28, speed: 190, heldEmber: null }
 };
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+  if (!keys.has(key) && ["e", " "].includes(key)) interact();
   keys.add(key);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -53,6 +57,68 @@ function updatePlayer(dt) {
   if (canMoveTo(player.x, nextY)) player.y = nextY;
 }
 
+function spawnEmber() {
+  embers.push({ x: hearth.x, y: hearth.y + 48, w: 14, h: 14, temp: 100, maxTemp: 100, decayRate: 6 });
+}
+
+function isNear(a, b, distance) {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= distance;
+}
+
+function interact() {
+  const player = gameState.player;
+  if (player.heldEmber) {
+    embers.push({
+      ...player.heldEmber,
+      x: player.x + 18,
+      y: player.y + 3
+    });
+    player.heldEmber = null;
+    return;
+  }
+  const index = embers.findIndex((ember) => isNear(player, ember, 34));
+  if (index !== -1) player.heldEmber = embers.splice(index, 1)[0];
+}
+
+function drawHearth() {
+  ctx.fillStyle = "#181512";
+  ctx.fillRect(hearth.x - 42, hearth.y - 27, 84, 72);
+  ctx.fillStyle = "#56514b";
+  ctx.fillRect(hearth.x - 38, hearth.y - 22, 76, 62);
+  ctx.fillStyle = "#272321";
+  ctx.fillRect(hearth.x - 29, hearth.y - 13, 58, 46);
+  ctx.fillStyle = "#713b27";
+  ctx.beginPath();
+  ctx.ellipse(hearth.x, hearth.y + 20, 23, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ef7335";
+  ctx.beginPath();
+  ctx.ellipse(hearth.x, hearth.y + 17, 15, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffc26b";
+  ctx.beginPath();
+  ctx.ellipse(hearth.x, hearth.y + 15, 7, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#d1b99b";
+  ctx.font = "10px Trebuchet MS, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("CINDER HEARTH", hearth.x, hearth.y - 32);
+}
+
+function drawEmber(ember) {
+  ctx.shadowColor = "#ff8b38";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = "#fff3b0";
+  ctx.beginPath();
+  ctx.arc(ember.x, ember.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#ff5e1a";
+  ctx.beginPath();
+  ctx.arc(ember.x - 2, ember.y + 2, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function drawRoom() {
   ctx.fillStyle = "#151718";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -75,6 +141,8 @@ function drawRoom() {
     ctx.fillStyle = "#292e2d";
     ctx.fillRect(wall.x, wall.y + 4, wall.w, wall.h - 4);
   });
+  drawHearth();
+  embers.forEach(drawEmber);
   ctx.fillStyle = "#797c76";
   ctx.fillRect(441, 587, 78, 23);
   ctx.fillStyle = "#cf8b45";
@@ -99,6 +167,7 @@ function drawPlayer() {
   ctx.fillStyle = "#29201c";
   ctx.fillRect(player.x - 8, player.y + 12, 6, 5);
   ctx.fillRect(player.x + 2, player.y + 12, 6, 5);
+  if (player.heldEmber) drawEmber({ ...player.heldEmber, x: player.x + 17, y: player.y - 7 });
 }
 
 function render() {
@@ -108,6 +177,11 @@ function render() {
 
 function update(dt) {
   updatePlayer(dt);
+  emberSpawnTimer -= dt;
+  if (emberSpawnTimer <= 0) {
+    if (embers.length === 0 && !gameState.player.heldEmber) spawnEmber();
+    emberSpawnTimer = 4;
+  }
 }
 
 let previousTime = 0;
