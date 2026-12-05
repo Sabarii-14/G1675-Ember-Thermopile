@@ -59,6 +59,12 @@ const LEVELS = [
     conveyors: [{ x: 300, y: 435, w: 150, h: 48, axis: "x", baseDir: 1, speed: 74 }, { x: 510, y: 340, w: 56, h: 140, axis: "y", baseDir: -1, speed: 68 }, { x: 610, y: 435, w: 150, h: 48, axis: "x", baseDir: -1, speed: 72 }, { x: 420, y: 220, w: 50, h: 100, axis: "y", baseDir: 1, speed: 52 }, { x: 520, y: 220, w: 50, h: 100, axis: "y", baseDir: -1, speed: 52 }]
   }
 ];
+const SAVE_KEY = "g1675_ember_thermopile_save";
+const progression = {
+  unlockedLevel: 1,
+  bestStars: [0, 0, 0, 0, 0],
+  lowestActivations: [null, null, null, null, null]
+};
 const embers = [];
 const particles = [];
 let emberSpawnTimer = 1.5;
@@ -288,6 +294,60 @@ function unlockBlastDoor() {
   } else {
     gameState.chamberStars = 1;
   }
+  recordLevelResult();
+}
+
+function isValidSave(save) {
+  return save && save.version === 1 &&
+    Number.isInteger(save.unlockedLevel) && save.unlockedLevel >= 1 && save.unlockedLevel <= LEVELS.length &&
+    Array.isArray(save.bestStars) && save.bestStars.length === LEVELS.length &&
+    save.bestStars.every((stars) => Number.isInteger(stars) && stars >= 0 && stars <= 3) &&
+    Array.isArray(save.lowestActivations) && save.lowestActivations.length === LEVELS.length &&
+    save.lowestActivations.every((count) => count === null || Number.isInteger(count) && count >= 0);
+}
+
+function loadSavedProgress() {
+  try {
+    const stored = window.localStorage.getItem(SAVE_KEY);
+    if (!stored) return;
+    const save = JSON.parse(stored);
+    if (!isValidSave(save)) {
+      console.error("Forge save data is invalid; ignoring the damaged record.");
+      return;
+    }
+    progression.unlockedLevel = save.unlockedLevel;
+    progression.bestStars = save.bestStars;
+    progression.lowestActivations = save.lowestActivations;
+    gameState.unlockedLevel = progression.unlockedLevel;
+  } catch (error) {
+    console.error("Could not load forge progress:", error);
+  }
+}
+
+function saveProgress() {
+  const save = {
+    version: 1,
+    unlockedLevel: progression.unlockedLevel,
+    bestStars: progression.bestStars,
+    lowestActivations: progression.lowestActivations
+  };
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch (error) {
+    console.error("Could not save forge progress:", error);
+  }
+}
+
+function recordLevelResult() {
+  const index = gameState.level - 1;
+  progression.bestStars[index] = Math.max(progression.bestStars[index], gameState.chamberStars);
+  const previousBest = progression.lowestActivations[index];
+  if (previousBest === null || gameState.totalActivations < previousBest) {
+    progression.lowestActivations[index] = gameState.totalActivations;
+  }
+  progression.unlockedLevel = Math.max(progression.unlockedLevel, Math.min(LEVELS.length, gameState.level + 1));
+  gameState.unlockedLevel = progression.unlockedLevel;
+  saveProgress();
 }
 
 function getAudioContext() {
@@ -1163,7 +1223,12 @@ function drawLevelSelectScreen() {
   for (let index = 0; index < LEVELS.length; index++) {
     const unlocked = index < gameState.unlockedLevel;
     const y = 150 + index * 66;
-    drawMenuButton(310, y, 340, 52, `${String(index + 1).padStart(2, "0")}  ${LEVELS[index].name}`, unlocked ? "READY TO ENTER" : "LOCKED · CLEAR PREVIOUS CHAMBER");
+    const best = progression.bestStars[index];
+    const lowest = progression.lowestActivations[index];
+    const detail = unlocked
+      ? best ? `BEST RATING ${best}/3 · LOWEST ${lowest} ACTIONS` : "READY TO ENTER"
+      : "LOCKED · CLEAR PREVIOUS CHAMBER";
+    drawMenuButton(310, y, 340, 52, `${String(index + 1).padStart(2, "0")}  ${LEVELS[index].name}`, detail);
     if (!unlocked) {
       ctx.fillStyle = "rgba(9, 11, 12, 0.38)";
       ctx.fillRect(310, y, 340, 52);
@@ -1413,5 +1478,6 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
+loadSavedProgress();
 loadLevel(1);
 requestAnimationFrame(gameLoop);
