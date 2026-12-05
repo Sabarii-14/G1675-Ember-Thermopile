@@ -35,6 +35,10 @@ let sparkEmissionTimer = 0;
 let cameraShake = 0;
 let hitStopTimer = 0;
 let hitStopFlash = 0;
+let audioContext = null;
+let audioMuted = false;
+let windNoiseBuffer = null;
+let draftSoundActive = false;
 const WALLS = [
   { x: 24, y: 70, w: 912, h: 18 },
   { x: 24, y: 70, w: 18, h: 558 },
@@ -67,6 +71,7 @@ function triggerActivation() {
   gameState.activationCount++;
   if (gameState.activationCount % 3 === 0) {
     gameState.conveyorDirection *= -1;
+    playSound("clank");
     cameraShake = Math.max(cameraShake, 0.16);
     hitStopTimer = Math.max(hitStopTimer, 0.04);
     hitStopFlash = 0.08;
@@ -85,6 +90,81 @@ function triggerActivation() {
         });
       }
     });
+  }
+}
+
+function getAudioContext() {
+  const AudioContextType = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextType) return null;
+  if (!audioContext) audioContext = new AudioContextType();
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch((error) => console.error("Could not resume forge audio:", error));
+  }
+  return audioContext;
+}
+
+function playTone(context, frequency, endFrequency, type, duration, volume, filterFrequency) {
+  const now = context.currentTime;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, now);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), now + duration);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  if (filterFrequency) {
+    const filter = context.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(filterFrequency, now);
+    oscillator.connect(filter);
+    filter.connect(gain);
+  } else {
+    oscillator.connect(gain);
+  }
+  gain.connect(context.destination);
+  oscillator.start(now);
+  oscillator.stop(now + duration);
+}
+
+function playSound(name) {
+  if (audioMuted) return;
+  const context = getAudioContext();
+  if (!context) return;
+  if (name === "pickup") {
+    playTone(context, 720, 1850, "triangle", 0.16, 0.085, 4200);
+    playTone(context, 260, 110, "sawtooth", 0.12, 0.025, 1200);
+  } else if (name === "bellows") {
+    playTone(context, 145, 42, "triangle", 0.42, 0.12, 520);
+  } else if (name === "charge") {
+    playTone(context, 110, 220, "sine", 0.34, 0.075, 700);
+    playTone(context, 165, 330, "triangle", 0.3, 0.04, 1100);
+    playTone(context, 220, 440, "sine", 0.26, 0.025, 1700);
+  } else if (name === "clank") {
+    playTone(context, 92, 48, "sawtooth", 0.34, 0.15, 900);
+    playTone(context, 615, 172, "square", 0.18, 0.045, 1600);
+  } else if (name === "draft") {
+    if (!windNoiseBuffer) {
+      const length = Math.floor(context.sampleRate * 0.55);
+      windNoiseBuffer = context.createBuffer(1, length, context.sampleRate);
+      const data = windNoiseBuffer.getChannelData(0);
+      for (let index = 0; index < length; index++) data[index] = (Math.random() * 2 - 1) * (1 - index / length);
+    }
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = windNoiseBuffer;
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(780, context.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(180, context.currentTime + 0.45);
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.1, context.currentTime + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.5);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(context.destination);
+    source.start();
+    source.stop(context.currentTime + 0.52);
   }
 }
 
@@ -196,6 +276,7 @@ function transportTossedEmber(ember) {
     }
     node.charge = Math.min(100, node.charge + deltaT * 0.65);
     if (deltaT > 0) triggerActivation();
+    if (deltaT > 0) playSound("charge");
     if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
     return true;
   }
@@ -209,6 +290,7 @@ function transportTossedEmber(ember) {
     ember.zoneLock = station;
     station.pulse = 1;
     station.cooldown = 1.25;
+    playSound("bellows");
     triggerActivation();
   } else if (ember.zoneLock && !bellows.some((candidate) =>
     overlaps(itemBox, { x: candidate.x - 27, y: candidate.y - 20, w: 54, h: 48 })
@@ -243,6 +325,7 @@ function interact() {
       node.charge = Math.min(100, node.charge + deltaT * 0.65);
       player.heldEmber = null;
       if (deltaT > 0) triggerActivation();
+      if (deltaT > 0) playSound("charge");
       if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
       return;
     }
@@ -252,6 +335,7 @@ function interact() {
       player.heldEmber.temp = player.heldEmber.maxTemp;
       station.cooldown = 1.25;
       station.pulse = 1;
+      playSound("bellows");
       triggerActivation();
       return;
     }
@@ -268,11 +352,15 @@ function interact() {
     if (station.cooldown > 0) return;
     station.cooldown = 1.25;
     station.pulse = 1;
+    playSound("bellows");
     triggerActivation();
     return;
   }
   const index = embers.findIndex((ember) => isNear(player, ember, 34));
-  if (index !== -1) player.heldEmber = embers.splice(index, 1)[0];
+  if (index !== -1) {
+    player.heldEmber = embers.splice(index, 1)[0];
+    playSound("pickup");
+  }
 }
 
 function drawHearth() {
@@ -815,6 +903,7 @@ function update(dt) {
   const activeVent = draftVents.find((vent) => vent.phase === "active" && overlaps(playerBox, vent));
   if (activeVent) {
     player.chillTimer = 0.35;
+    if (!draftSoundActive) playSound("draft");
     ashEmissionTimer -= dt;
     if (ashEmissionTimer <= 0) {
       emitParticle({
@@ -830,6 +919,7 @@ function update(dt) {
       ashEmissionTimer = 0.025;
     }
   }
+  draftSoundActive = Boolean(activeVent);
   if (player.heldEmber) {
     const baseRate = player.heldEmber.baseDecayRate || player.heldEmber.decayRate;
     player.heldEmber.temp -= baseRate * (activeVent ? 4.5 : 1) * dt;
