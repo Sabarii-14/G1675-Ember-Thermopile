@@ -18,6 +18,10 @@ const forgeLevers = [
   { x: 510, y: 268, w: 24, h: 36, cooldown: 0, pull: 0 },
   { x: 520, y: 505, w: 24, h: 36, cooldown: 0, pull: 0 }
 ];
+const draftVents = [
+  { x: 485, y: 435, w: 116, h: 48, phase: "idle", timer: 3, direction: -1, rattle: 0 },
+  { x: 824, y: 375, w: 78, h: 112, phase: "idle", timer: 5, direction: 1, rattle: 0 }
+];
 const conveyors = [
   { x: 350, y: 435, w: 130, h: 52, axis: "x", baseDir: 1, speed: 54 },
   { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }
@@ -301,6 +305,36 @@ function drawForgeLever(lever, index) {
   ctx.fillText(`PULSE LEVER ${index + 1}  [E]`, lever.x, lever.y + 40);
 }
 
+function drawDraftVent(vent) {
+  const warning = vent.phase === "warning";
+  const active = vent.phase === "active";
+  const rattle = warning ? Math.sin(vent.rattle * 32) * 2 : 0;
+  ctx.save();
+  ctx.translate(rattle, 0);
+  ctx.fillStyle = active ? "#365253" : "#1a1e1e";
+  ctx.fillRect(vent.x, vent.y, vent.w, vent.h);
+  ctx.strokeStyle = warning ? "#d28a55" : "#65706c";
+  ctx.lineWidth = warning ? 2 : 1;
+  ctx.strokeRect(vent.x + 1, vent.y + 1, vent.w - 2, vent.h - 2);
+  const vertical = vent.h > vent.w;
+  const count = vertical ? 6 : 8;
+  for (let index = 0; index < count; index++) {
+    ctx.fillStyle = warning ? (index % 2 ? "#bd7549" : "#6e6154") : "#46504d";
+    if (vertical) {
+      ctx.fillRect(vent.x + 8, vent.y + 7 + index * 16, vent.w - 16, 5);
+    } else {
+      ctx.fillRect(vent.x + 7 + index * 13, vent.y + 8, 5, vent.h - 16);
+    }
+  }
+  if (warning || active) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = warning ? "#f0b37b" : "#b9d1ce";
+    ctx.font = "9px Trebuchet MS, sans-serif";
+    ctx.fillText(warning ? "DRAFT INCOMING" : "COLD DRAFT", vent.x + vent.w / 2, vent.y + vent.h + 12);
+  }
+  ctx.restore();
+}
+
 function drawBlastDoor() {
   const y = blastDoor.y - blastDoor.openProgress * (blastDoor.h + 12);
   ctx.fillStyle = "#151818";
@@ -432,6 +466,7 @@ function drawRoom() {
   thermopiles.forEach(drawThermopile);
   bellows.forEach(drawBellows);
   forgeLevers.forEach(drawForgeLever);
+  draftVents.forEach(drawDraftVent);
   conveyors.forEach(drawConveyor);
   embers.forEach(drawEmber);
   drawBlastDoor();
@@ -524,6 +559,21 @@ function update(dt) {
   forgeLevers.forEach((lever) => {
     lever.cooldown = Math.max(0, lever.cooldown - dt);
     lever.pull = Math.max(0, lever.pull - dt * 3);
+  });
+  draftVents.forEach((vent) => {
+    vent.timer -= dt;
+    vent.rattle += dt;
+    if (vent.timer > 0) return;
+    if (vent.phase === "idle") {
+      vent.phase = "warning";
+      vent.timer = 1.1;
+    } else if (vent.phase === "warning") {
+      vent.phase = "active";
+      vent.timer = 1.7;
+    } else {
+      vent.phase = "idle";
+      vent.timer = 3.2;
+    }
   });
   embers.forEach((ember) => { ember.temp -= ember.decayRate * dt; });
   for (let index = embers.length - 1; index >= 0; index--) {
