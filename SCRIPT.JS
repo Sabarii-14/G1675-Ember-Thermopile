@@ -5,6 +5,7 @@ const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const keys = new Set();
 const hearth = { x: 480, y: 337, w: 76, h: 62 };
+const blastDoor = { x: 450, y: 577, w: 60, h: 35, openProgress: 0 };
 const thermopiles = [
   { x: 206, y: 250, w: 46, h: 58, charge: 0 },
   { x: 754, y: 250, w: 46, h: 58, charge: 0 }
@@ -25,6 +26,7 @@ const gameState = window.gameState = {
   conveyorDirection: 1,
   ambientTemp: 20,
   doorUnlocked: false,
+  chamberCleared: false,
   player: { x: 95, y: 540, w: 22, h: 28, speed: 190, heldEmber: null }
 };
 
@@ -44,7 +46,13 @@ function overlaps(a, b) {
 function canMoveTo(x, y) {
   const player = gameState.player;
   const box = { x: x - player.w / 2, y: y - player.h / 2, w: player.w, h: player.h };
-  return !WALLS.some((wall) => overlaps(box, wall));
+  const doorBox = {
+    x: blastDoor.x,
+    y: blastDoor.y - blastDoor.openProgress * (blastDoor.h + 12),
+    w: blastDoor.w,
+    h: blastDoor.h
+  };
+  return !WALLS.some((wall) => overlaps(box, wall)) && (gameState.doorUnlocked && blastDoor.openProgress >= 1 || !overlaps(box, doorBox));
 }
 
 function updatePlayer(dt) {
@@ -77,6 +85,7 @@ function interact() {
       const deltaT = Math.max(0, player.heldEmber.temp - gameState.ambientTemp);
       node.charge = Math.min(100, node.charge + deltaT * 0.65);
       player.heldEmber = null;
+      if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
       return;
     }
     embers.push({
@@ -137,6 +146,24 @@ function drawThermopile(node, index) {
   ctx.fillStyle = "#eee1cb";
   ctx.font = "9px Trebuchet MS, sans-serif";
   ctx.fillText(`${Math.floor(node.charge)}%`, node.x, node.y + 55);
+}
+
+function drawBlastDoor() {
+  const y = blastDoor.y - blastDoor.openProgress * (blastDoor.h + 12);
+  ctx.fillStyle = "#151818";
+  ctx.fillRect(blastDoor.x - 6, 570, blastDoor.w + 12, 41);
+  ctx.fillStyle = "#484f50";
+  ctx.fillRect(blastDoor.x, y, blastDoor.w, blastDoor.h);
+  ctx.fillStyle = "#777d7a";
+  ctx.fillRect(blastDoor.x + 5, y + 4, blastDoor.w - 10, 4);
+  ctx.fillStyle = "#272c2d";
+  for (let bolt = 0; bolt < 3; bolt++) {
+    ctx.fillRect(blastDoor.x + 10 + bolt * 20, y + 12, 3, 17);
+  }
+  ctx.fillStyle = gameState.doorUnlocked ? "#a4c57f" : "#c4653d";
+  ctx.beginPath();
+  ctx.arc(480, 573, 4, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawEmber(ember) {
@@ -201,12 +228,11 @@ function drawRoom() {
   drawHearth();
   thermopiles.forEach(drawThermopile);
   embers.forEach(drawEmber);
-  ctx.fillStyle = "#797c76";
-  ctx.fillRect(441, 587, 78, 23);
+  drawBlastDoor();
   ctx.fillStyle = "#cf8b45";
   ctx.font = "10px Trebuchet MS, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("EXIT", 480, 603);
+  ctx.fillText(gameState.doorUnlocked ? "AUXILIARY EXIT" : "BLAST DOOR LOCKED", 480, 624);
 }
 
 function drawPlayer() {
@@ -231,10 +257,26 @@ function drawPlayer() {
 function render() {
   drawRoom();
   drawPlayer();
+  if (gameState.chamberCleared) {
+    ctx.fillStyle = "#090b0ddd";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "#ffe1aa";
+    ctx.textAlign = "center";
+    ctx.font = "700 36px Trebuchet MS, sans-serif";
+    ctx.fillText("CHAMBER CLEARED", WIDTH / 2, HEIGHT / 2 - 8);
+    ctx.fillStyle = "#c8b7a3";
+    ctx.font = "16px Trebuchet MS, sans-serif";
+    ctx.fillText("The thermopile is alive. The forge is yours.", WIDTH / 2, HEIGHT / 2 + 25);
+  }
 }
 
 function update(dt) {
+  if (gameState.chamberCleared) return;
   updatePlayer(dt);
+  if (gameState.doorUnlocked) blastDoor.openProgress = Math.min(1, blastDoor.openProgress + dt / 1.5);
+  if (gameState.doorUnlocked && gameState.player.y > 597 && Math.abs(gameState.player.x - 480) < 34) {
+    gameState.chamberCleared = true;
+  }
   embers.forEach((ember) => { ember.temp -= ember.decayRate * dt; });
   for (let index = embers.length - 1; index >= 0; index--) {
     if (embers[index].temp <= 0) embers.splice(index, 1);
