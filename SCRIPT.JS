@@ -202,12 +202,14 @@ function transportTossedEmber(ember) {
   const station = bellows.find((candidate) =>
     overlaps(itemBox, { x: candidate.x - 27, y: candidate.y - 20, w: 54, h: 48 })
   );
-  if (station && ember.zoneLock !== station) {
+  if (station && ember.zoneLock !== station && station.cooldown <= 0) {
     ember.temp = ember.maxTemp;
     ember.vx *= 0.35;
     ember.vy *= 0.35;
     ember.zoneLock = station;
     station.pulse = 1;
+    station.cooldown = 1.25;
+    triggerActivation();
   } else if (ember.zoneLock && !bellows.some((candidate) =>
     overlaps(itemBox, { x: candidate.x - 27, y: candidate.y - 20, w: 54, h: 48 })
   )) {
@@ -755,7 +757,6 @@ function drawHUD() {
   const power = totalCharge / (thermopiles.length * 100);
   const segments = 12;
   const barX = 404;
-  const barWidth = 152;
   for (let segment = 0; segment < segments; segment++) {
     ctx.fillStyle = segment < Math.ceil(power * segments) ? "#c7884b" : "#29302e";
     ctx.fillRect(barX + segment * 13, 47, 10, 7);
@@ -858,18 +859,18 @@ function update(dt) {
   }
   embers.forEach((ember) => {
     const force = conveyorForce({ x: ember.x - ember.w / 2, y: ember.y - ember.h / 2, w: ember.w, h: ember.h });
-  const nextX = ember.x + ((ember.vx || 0) + force.x) * dt;
+    const nextX = ember.x + ((ember.vx || 0) + force.x) * dt;
     if (canObjectMoveTo(ember, nextX, ember.y)) ember.x = nextX;
-  else ember.vx = 0;
-  const nextY = ember.y + ((ember.vy || 0) + force.y) * dt;
+    else ember.vx = 0;
+    const nextY = ember.y + ((ember.vy || 0) + force.y) * dt;
     if (canObjectMoveTo(ember, ember.x, nextY)) ember.y = nextY;
-  else ember.vy = 0;
-  const friction = Math.pow(0.035, dt);
-  ember.vx = (ember.vx || 0) * friction;
-  ember.vy = (ember.vy || 0) * friction;
+    else ember.vy = 0;
+    const friction = Math.pow(0.035, dt);
+    ember.vx = (ember.vx || 0) * friction;
+    ember.vy = (ember.vy || 0) * friction;
   });
   for (let index = embers.length - 1; index >= 0; index--) {
-  if (embers[index].tossed && transportTossedEmber(embers[index])) embers.splice(index, 1);
+    if (embers[index].tossed && transportTossedEmber(embers[index])) embers.splice(index, 1);
   }
   emberSpawnTimer -= dt;
   if (emberSpawnTimer <= 0) {
