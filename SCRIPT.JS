@@ -27,8 +27,10 @@ const conveyors = [
   { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }
 ];
 const embers = [];
+const ashParticles = [];
 let emberSpawnTimer = 1.5;
 let gameTime = 0;
+let ashEmissionTimer = 0;
 const WALLS = [
   { x: 24, y: 70, w: 912, h: 18 },
   { x: 24, y: 70, w: 18, h: 558 },
@@ -44,7 +46,7 @@ const gameState = window.gameState = {
   ambientTemp: 20,
   doorUnlocked: false,
   chamberCleared: false,
-  player: { x: 95, y: 540, w: 22, h: 28, speed: 190, facingX: 1, facingY: 0, heldEmber: null }
+  player: { x: 95, y: 540, w: 22, h: 28, speed: 190, chillTimer: 0, facingX: 1, facingY: 0, heldEmber: null }
 };
 
 window.addEventListener("keydown", (event) => {
@@ -60,6 +62,15 @@ window.addEventListener("blur", () => keys.clear());
 function triggerActivation() {
   gameState.activationCount++;
   if (gameState.activationCount % 3 === 0) gameState.conveyorDirection *= -1;
+}
+
+function drawAshParticle(particle) {
+  ctx.strokeStyle = `rgba(157, 190, 195, ${particle.life / particle.maxLife * 0.65})`;
+  ctx.lineWidth = particle.size;
+  ctx.beginPath();
+  ctx.moveTo(particle.x, particle.y);
+  ctx.lineTo(particle.x - particle.vx * 0.04, particle.y - particle.vy * 0.04);
+  ctx.stroke();
 }
 
 function overlaps(a, b) {
@@ -106,9 +117,10 @@ function updatePlayer(dt) {
     player.facingY = dy;
   }
   const force = conveyorForce({ x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h });
-  const nextX = player.x + (dx * player.speed + force.x) * dt;
+  const movementSpeed = player.speed * (player.chillTimer > 0 ? 0.6 : 1);
+  const nextX = player.x + (dx * movementSpeed + force.x) * dt;
   if (canMoveTo(nextX, player.y)) player.x = nextX;
-  const nextY = player.y + (dy * player.speed + force.y) * dt;
+  const nextY = player.y + (dy * movementSpeed + force.y) * dt;
   if (canMoveTo(player.x, nextY)) player.y = nextY;
 }
 
@@ -157,7 +169,7 @@ function transportTossedEmber(ember) {
 }
 
 function spawnEmber() {
-  embers.push({ x: hearth.x, y: hearth.y + 48, w: 14, h: 14, temp: 100, maxTemp: 100, decayRate: 6 });
+  embers.push({ x: hearth.x, y: hearth.y + 48, w: 14, h: 14, temp: 100, maxTemp: 100, decayRate: 6, baseDecayRate: 6 });
 }
 
 function isNear(a, b, distance) {
@@ -468,6 +480,7 @@ function drawRoom() {
   forgeLevers.forEach(drawForgeLever);
   draftVents.forEach(drawDraftVent);
   conveyors.forEach(drawConveyor);
+  ashParticles.forEach(drawAshParticle);
   embers.forEach(drawEmber);
   drawBlastDoor();
   ctx.fillStyle = "#cf8b45";
@@ -547,6 +560,8 @@ function drawHUD() {
 function update(dt) {
   gameTime += dt;
   if (gameState.chamberCleared) return;
+  const player = gameState.player;
+  player.chillTimer = Math.max(0, player.chillTimer - dt);
   updatePlayer(dt);
   if (gameState.doorUnlocked) blastDoor.openProgress = Math.min(1, blastDoor.openProgress + dt / 1.5);
   if (gameState.doorUnlocked && gameState.player.y > 597 && Math.abs(gameState.player.x - 480) < 34) {
@@ -579,9 +594,36 @@ function update(dt) {
   for (let index = embers.length - 1; index >= 0; index--) {
     if (embers[index].temp <= 0) embers.splice(index, 1);
   }
-  if (gameState.player.heldEmber) {
-    gameState.player.heldEmber.temp -= gameState.player.heldEmber.decayRate * dt;
-    if (gameState.player.heldEmber.temp <= 0) gameState.player.heldEmber = null;
+  const playerBox = { x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h };
+  const activeVent = draftVents.find((vent) => vent.phase === "active" && overlaps(playerBox, vent));
+  if (activeVent) {
+    player.chillTimer = 0.35;
+    ashEmissionTimer -= dt;
+    if (ashEmissionTimer <= 0 && ashParticles.length < 140) {
+      ashParticles.push({
+        x: activeVent.direction > 0 ? activeVent.x : activeVent.x + activeVent.w,
+        y: activeVent.y + Math.random() * activeVent.h,
+        vx: activeVent.direction * (100 + Math.random() * 80),
+        vy: (Math.random() - 0.5) * 25,
+        size: 1 + Math.random() * 2,
+        life: 0.45,
+        maxLife: 0.45
+      });
+      ashEmissionTimer = 0.025;
+    }
+  }
+  if (player.heldEmber) {
+    const baseRate = player.heldEmber.baseDecayRate || player.heldEmber.decayRate;
+    player.heldEmber.temp -= baseRate * (activeVent ? 4.5 : 1) * dt;
+    if (player.heldEmber.temp <= 0) player.heldEmber = null;
+  }
+  ashParticles.forEach((particle) => {
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.life -= dt;
+  });
+  for (let index = ashParticles.length - 1; index >= 0; index--) {
+    if (ashParticles[index].life <= 0) ashParticles.splice(index, 1);
   }
   embers.forEach((ember) => {
     const force = conveyorForce({ x: ember.x - ember.w / 2, y: ember.y - ember.h / 2, w: ember.w, h: ember.h });
