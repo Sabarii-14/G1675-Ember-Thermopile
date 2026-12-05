@@ -352,6 +352,20 @@ function drawThermopile(node, index) {
   ctx.fillRect(node.x - 24, node.y + 37, 48, 7);
   ctx.fillStyle = node.charge >= 100 ? "#a8ce80" : "#e59a50";
   ctx.fillRect(node.x - 23, node.y + 38, 46 * node.charge / 100, 5);
+  const tubeX = node.x + 17;
+  const tubeY = node.y - 7;
+  const tubeHeight = 34;
+  ctx.fillStyle = "#182427";
+  ctx.fillRect(tubeX - 1, tubeY - 1, 9, tubeHeight + 2);
+  ctx.fillStyle = "#a9c2bd";
+  ctx.fillRect(tubeX, tubeY, 7, tubeHeight);
+  const chargeHeight = tubeHeight * node.charge / 100;
+  ctx.fillStyle = node.charge >= 100 ? "#b9edaa" : "#efaa5c";
+  ctx.fillRect(tubeX + 1, tubeY + tubeHeight - chargeHeight, 5, chargeHeight);
+  ctx.strokeStyle = "#e1ded1";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(tubeX, tubeY, 7, tubeHeight);
+  ctx.lineWidth = 1;
   ctx.fillStyle = "#eee1cb";
   ctx.font = "9px Trebuchet MS, sans-serif";
   ctx.fillText(`${Math.floor(node.charge)}%`, node.x, node.y + 55);
@@ -603,6 +617,7 @@ function drawPlayer() {
   ctx.fillStyle = "#806044";
   ctx.fillRect(player.x - 11, player.y - 2, 5, 8);
   if (player.heldEmber) {
+    drawTemperatureGauge(player.heldEmber, player.x, player.y);
     const emberX = player.x + player.facingX * 17;
     const emberY = player.y - 5 + player.facingY * 13;
     ctx.strokeStyle = "#d5b078";
@@ -616,6 +631,22 @@ function drawPlayer() {
     ctx.lineWidth = 1;
     drawEmber({ ...player.heldEmber, x: emberX, y: emberY });
   }
+}
+
+function drawTemperatureGauge(ember, x, y) {
+  const heat = Math.max(0, Math.min(1, ember.temp / ember.maxTemp));
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(31, 31, 29, 0.9)";
+  ctx.beginPath();
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = emberColor(heat);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(x, y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * heat);
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  ctx.lineWidth = 1;
 }
 
 function drawRivets(x, y, w, h) {
