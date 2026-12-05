@@ -701,11 +701,37 @@ function drawHUD() {
   ctx.fillText(`AMBIENT  ${gameState.ambientTemp}°C`, 58, 47);
   ctx.textAlign = "center";
   ctx.fillStyle = "#d6c3aa";
-  ctx.font = "11px Trebuchet MS, sans-serif";
-  ctx.fillText("ACTIVATIONS", 480, 20);
-  ctx.fillStyle = "#f3a75d";
-  ctx.font = "700 19px Trebuchet MS, sans-serif";
-  ctx.fillText(String(gameState.activationCount).padStart(2, "0"), 480, 44);
+  ctx.font = "700 9px Trebuchet MS, sans-serif";
+  ctx.fillText("FORGE PULSE", 480, 11);
+  const activeBeat = gameState.activationCount % 3;
+  for (let beat = 0; beat < 3; beat++) {
+    const x = 444 + beat * 36;
+    const warning = beat === 2 && activeBeat === 2;
+    ctx.fillStyle = warning ? "#6d2924" : beat === activeBeat ? "#68472f" : "#252a29";
+    ctx.fillRect(x - 13, 16, 26, 22);
+    ctx.strokeStyle = warning ? "#f05c4f" : beat === activeBeat ? "#e1a15e" : "#56605c";
+    ctx.lineWidth = warning ? 2 : 1;
+    ctx.strokeRect(x - 13, 16, 26, 22);
+    ctx.fillStyle = warning ? "#ff9c8b" : beat === activeBeat ? "#ffd28c" : "#99988f";
+    ctx.font = "700 12px Trebuchet MS, sans-serif";
+    ctx.fillRect(x - 5, 19, 10, 2);
+    ctx.fillRect(x - 3, 17, 6, 2);
+    ctx.fillRect(x - 2, 21, 4, 2);
+    ctx.fillText(String(beat + 1), x, 35);
+  }
+  ctx.lineWidth = 1;
+  const totalCharge = thermopiles.reduce((total, node) => total + node.charge, 0);
+  const power = totalCharge / (thermopiles.length * 100);
+  const segments = 12;
+  const barX = 404;
+  const barWidth = 152;
+  for (let segment = 0; segment < segments; segment++) {
+    ctx.fillStyle = segment < Math.ceil(power * segments) ? "#c7884b" : "#29302e";
+    ctx.fillRect(barX + segment * 13, 47, 10, 7);
+  }
+  ctx.fillStyle = "#a9a092";
+  ctx.font = "8px Trebuchet MS, sans-serif";
+  ctx.fillText(`DOOR VOLTAGE  ${Math.floor(power * 100)}%`, 480, 65);
   ctx.textAlign = "right";
   ctx.fillStyle = "#9c958b";
   ctx.font = "11px Trebuchet MS, sans-serif";
