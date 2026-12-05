@@ -92,6 +92,8 @@ const gameState = window.gameState = {
   thermalLoss: false,
   failureReason: "",
   timeLimit: 0,
+  screen: "title",
+  unlockedLevel: 1,
   conveyorDirection: 1,
   ambientTemp: 20,
   doorUnlocked: false,
@@ -102,6 +104,7 @@ const gameState = window.gameState = {
 let nextHearthIndex = 0;
 let restartTransition = 0;
 let restartFade = 0;
+let titlePulseTimer = 4;
 
 function loadLevel(levelNumber) {
   const stage = LEVELS[levelNumber - 1];
@@ -167,13 +170,43 @@ function updateRestartTransition(dt) {
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
-  if (!keys.has(key) && ["e", " "].includes(key)) interact();
-  if (!keys.has(key) && key === "f") tossEmber();
-  if (!keys.has(key) && key === "r") restartCurrentLevel();
+  if (gameState.screen === "title" && key === "enter") startGame();
+  if (gameState.screen === "controls" && key === "escape") gameState.screen = "title";
+  if (gameState.screen === "game" && !keys.has(key) && ["e", " "].includes(key)) interact();
+  if (gameState.screen === "game" && !keys.has(key) && key === "f") tossEmber();
+  if (gameState.screen === "game" && !keys.has(key) && key === "r") restartCurrentLevel();
   keys.add(key);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener("blur", () => keys.clear());
+canvas.addEventListener("pointerdown", handleCanvasPointer);
+
+function startGame(levelNumber) {
+  loadLevel(levelNumber || gameState.level);
+  gameState.screen = "game";
+}
+
+function handleCanvasPointer(event) {
+  const bounds = canvas.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) * WIDTH / bounds.width;
+  const y = (event.clientY - bounds.top) * HEIGHT / bounds.height;
+  if (gameState.screen === "title") {
+    if (x >= 360 && x <= 600 && y >= 340 && y <= 400) startGame();
+    else if (x >= 300 && x <= 465 && y >= 425 && y <= 485) gameState.screen = "levelSelect";
+    else if (x >= 495 && x <= 660 && y >= 425 && y <= 485) gameState.screen = "controls";
+  } else if (gameState.screen === "levelSelect") {
+    if (x < 350 && y < 120) {
+      gameState.screen = "title";
+      return;
+    }
+    const levelIndex = Math.floor((y - 150) / 66);
+    if (x >= 310 && x <= 650 && levelIndex >= 0 && levelIndex < gameState.unlockedLevel && levelIndex < LEVELS.length) {
+      startGame(levelIndex + 1);
+    }
+  } else if (gameState.screen === "controls" && x < 350 && y < 120) {
+    gameState.screen = "title";
+  }
+}
 
 function triggerActivation() {
   gameState.activationCount++;
@@ -559,6 +592,10 @@ function drawHearth(source) {
 }
 
 function drawThermopile(node, index) {
+  if (gameState.screen === "title") {
+    ctx.shadowColor = "#e9a365";
+    ctx.shadowBlur = 7 + (Math.sin(gameTime * 2 + index) + 1) * 5;
+  }
   ctx.fillStyle = "#141718";
   ctx.fillRect(node.x - 26, node.y + 23, 52, 36);
   ctx.fillStyle = "#72756f";
@@ -581,6 +618,7 @@ function drawThermopile(node, index) {
   ctx.fillStyle = "#d1a269";
   ctx.fillRect(node.x - 14, node.y - 13, 5, 43);
   ctx.fillRect(node.x + 9, node.y - 13, 5, 43);
+  ctx.shadowBlur = 0;
   ctx.fillStyle = "#5d6663";
   ctx.fillRect(node.x - 21, node.y + 25, 42, 8);
   ctx.fillStyle = "#c8b79e";
@@ -945,6 +983,9 @@ function render() {
     ctx.fillStyle = `rgba(3, 5, 6, ${restartFade})`;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
+  if (gameState.screen === "title") drawTitleScreen();
+  else if (gameState.screen === "levelSelect") drawLevelSelectScreen();
+  else if (gameState.screen === "controls") drawControlsScreen();
 }
 
 function drawForgeLighting() {
@@ -1036,12 +1077,105 @@ function drawHUD() {
   ctx.fillText(ember ? `HELD EMBER  ${Math.ceil(ember.temp)}°C` : "HANDS FREE", 902, 47);
 }
 
+function drawMenuButton(x, y, width, height, label, detail) {
+  ctx.fillStyle = "#191d1ddd";
+  ctx.fillRect(x, y, width, height);
+  ctx.strokeStyle = "#896344";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, width, height);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f0d7b6";
+  ctx.font = "700 15px Trebuchet MS, sans-serif";
+  ctx.fillText(label, x + width / 2, y + 23);
+  if (detail) {
+    ctx.fillStyle = "#a89a87";
+    ctx.font = "10px Trebuchet MS, sans-serif";
+    ctx.fillText(detail, x + width / 2, y + 39);
+  }
+}
+
+function drawTitleScreen() {
+  ctx.fillStyle = "rgba(5, 8, 9, 0.78)";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#d28a53";
+  ctx.font = "700 12px Trebuchet MS, sans-serif";
+  ctx.fillText("A FIVE-CHAMBER THERMAL EXPEDITION", WIDTH / 2, 170);
+  ctx.fillStyle = "#f5ead9";
+  ctx.font = "700 42px Trebuchet MS, sans-serif";
+  ctx.fillText("G1675: EMBER", WIDTH / 2, 220);
+  ctx.fillStyle = "#ef9a52";
+  ctx.fillText("THERMOPILE", WIDTH / 2, 265);
+  ctx.fillStyle = "#b9a998";
+  ctx.font = "14px Trebuchet MS, sans-serif";
+  ctx.fillText("Carry the heat. Master the pulse. Wake the forge.", WIDTH / 2, 298);
+  ctx.shadowColor = "#ff8b38";
+  ctx.shadowBlur = 24 + Math.sin(gameTime * 5) * 7;
+  ctx.fillStyle = "#fff0a8";
+  ctx.beginPath();
+  ctx.arc(WIDTH / 2, 325, 7 + Math.sin(gameTime * 5) * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  drawMenuButton(360, 350, 240, 48, "START FORGING", "Enter");
+  drawMenuButton(300, 425, 165, 56, "LEVEL SELECT", `${gameState.unlockedLevel} / ${LEVELS.length} UNLOCKED`);
+  drawMenuButton(495, 425, 165, 56, "CONTROLS", "WASD · E · F");
+  ctx.fillStyle = "#81796f";
+  ctx.font = "10px Trebuchet MS, sans-serif";
+  ctx.fillText("A procedural canvas game · No downloads or external assets", WIDTH / 2, 555);
+}
+
+function drawLevelSelectScreen() {
+  ctx.fillStyle = "rgba(5, 8, 9, 0.9)";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f0d7b6";
+  ctx.font = "700 28px Trebuchet MS, sans-serif";
+  ctx.fillText("CHAMBER SELECT", WIDTH / 2, 110);
+  for (let index = 0; index < LEVELS.length; index++) {
+    const unlocked = index < gameState.unlockedLevel;
+    const y = 150 + index * 66;
+    drawMenuButton(310, y, 340, 52, `${String(index + 1).padStart(2, "0")}  ${LEVELS[index].name}`, unlocked ? "READY TO ENTER" : "LOCKED · CLEAR PREVIOUS CHAMBER");
+    if (!unlocked) {
+      ctx.fillStyle = "rgba(9, 11, 12, 0.38)";
+      ctx.fillRect(310, y, 340, 52);
+    }
+  }
+  ctx.fillStyle = "#cf9c6a";
+  ctx.font = "12px Trebuchet MS, sans-serif";
+  ctx.fillText("← BACK", 105, 90);
+}
+
+function drawControlsScreen() {
+  ctx.fillStyle = "rgba(5, 8, 9, 0.9)";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f0d7b6";
+  ctx.font = "700 30px Trebuchet MS, sans-serif";
+  ctx.fillText("FORGE CONTROLS", WIDTH / 2, 175);
+  ctx.fillStyle = "#d0c0ad";
+  ctx.font = "16px Trebuchet MS, sans-serif";
+  ctx.fillText("WASD / Arrow keys  ·  Move through the foundry", WIDTH / 2, 240);
+  ctx.fillText("E / Space  ·  Pick up, charge, use a bellows or pull a lever", WIDTH / 2, 280);
+  ctx.fillText("F  ·  Toss your held ember in the facing direction", WIDTH / 2, 320);
+  ctx.fillText("R  ·  Restart the chamber  ·  Esc  ·  Pause", WIDTH / 2, 360);
+  ctx.fillStyle = "#cf9c6a";
+  ctx.font = "12px Trebuchet MS, sans-serif";
+  ctx.fillText("← BACK", 105, 90);
+}
+
 function update(dt) {
   gameTime += dt;
   updateRestartTransition(dt);
   if (restartTransition !== 0) return;
-  if (!gameState.chamberCleared) gameState.elapsedTime += dt;
-  if (gameState.timeLimit && gameState.elapsedTime >= gameState.timeLimit && !gameState.chamberCleared) {
+  if (gameState.screen === "game" && !gameState.chamberCleared) gameState.elapsedTime += dt;
+  if (gameState.screen === "title") {
+    titlePulseTimer -= dt;
+    if (titlePulseTimer <= 0) {
+      gameState.conveyorDirection *= -1;
+      titlePulseTimer = 4;
+    }
+  }
+  if (gameState.screen === "game" && gameState.timeLimit && gameState.elapsedTime >= gameState.timeLimit && !gameState.chamberCleared) {
     triggerThermalLoss("The chamber timer expired. The slag has locked the forge.");
     return;
   }
@@ -1053,7 +1187,7 @@ function update(dt) {
   }
   const player = gameState.player;
   player.chillTimer = Math.max(0, player.chillTimer - dt);
-  updatePlayer(dt);
+  if (gameState.screen === "game") updatePlayer(dt);
   if (gameState.doorUnlocked) blastDoor.openProgress = Math.min(1, blastDoor.openProgress + dt / 1.5);
   if (gameState.doorUnlocked && gameState.player.y > 597 && Math.abs(gameState.player.x - 480) < 34) {
     gameState.chamberCleared = true;
