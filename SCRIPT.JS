@@ -93,6 +93,7 @@ const gameState = window.gameState = {
   failureReason: "",
   timeLimit: 0,
   screen: "title",
+  manualTimer: 0,
   unlockedLevel: 1,
   conveyorDirection: 1,
   ambientTemp: 20,
@@ -171,10 +172,11 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
   if (gameState.screen === "title" && key === "enter") startGame();
-  if (gameState.screen === "controls" && key === "escape") gameState.screen = "title";
-  if (gameState.screen === "game" && !keys.has(key) && ["e", " "].includes(key)) interact();
-  if (gameState.screen === "game" && !keys.has(key) && key === "f") tossEmber();
-  if (gameState.screen === "game" && !keys.has(key) && key === "r") restartCurrentLevel();
+  else if (gameState.screen === "manual" && ["enter", " "].includes(key)) gameState.screen = "game";
+  else if (gameState.screen === "controls" && key === "escape") gameState.screen = "title";
+  else if (gameState.screen === "game" && !keys.has(key) && ["e", " "].includes(key)) interact();
+  else if (gameState.screen === "game" && !keys.has(key) && key === "f") tossEmber();
+  else if (gameState.screen === "game" && !keys.has(key) && key === "r") restartCurrentLevel();
   keys.add(key);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -183,7 +185,8 @@ canvas.addEventListener("pointerdown", handleCanvasPointer);
 
 function startGame(levelNumber) {
   loadLevel(levelNumber || gameState.level);
-  gameState.screen = "game";
+  gameState.screen = "manual";
+  gameState.manualTimer = 15;
 }
 
 function handleCanvasPointer(event) {
@@ -205,6 +208,8 @@ function handleCanvasPointer(event) {
     }
   } else if (gameState.screen === "controls" && x < 350 && y < 120) {
     gameState.screen = "title";
+  } else if (gameState.screen === "manual" && y >= 515 && y <= 590) {
+    gameState.screen = "game";
   }
 }
 
@@ -986,6 +991,7 @@ function render() {
   if (gameState.screen === "title") drawTitleScreen();
   else if (gameState.screen === "levelSelect") drawLevelSelectScreen();
   else if (gameState.screen === "controls") drawControlsScreen();
+  else if (gameState.screen === "manual") drawManualScreen();
 }
 
 function drawForgeLighting() {
@@ -1163,6 +1169,69 @@ function drawControlsScreen() {
   ctx.fillText("← BACK", 105, 90);
 }
 
+function drawManualScreen() {
+  ctx.fillStyle = "rgba(5, 8, 9, 0.93)";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#efb874";
+  ctx.font = "700 11px Trebuchet MS, sans-serif";
+  ctx.fillText("FIELD NOTES · 15 SECOND BRIEFING", WIDTH / 2, 105);
+  ctx.fillStyle = "#f4e7d5";
+  ctx.font = "700 30px Trebuchet MS, sans-serif";
+  ctx.fillText("THE FORGE MANUAL", WIDTH / 2, 145);
+  const rows = [
+    { y: 205, title: "HARVEST HOT EMBERS", copy: "Pick up fresh cinders before their temperature falls.", color: "#f5a64f" },
+    { y: 315, title: "EVERY THIRD ACTION FLIPS THE BELTS", copy: "Plan around the pulse; levers let you spend a beat on purpose.", color: "#d9b36f" },
+    { y: 425, title: "DODGE THE CHARCOAL DRAFTS", copy: "Rattling grilles warn you before cold air drains heat and speed.", color: "#9bc5ca" }
+  ];
+  rows.forEach((row, index) => {
+    ctx.fillStyle = "#171c1d";
+    ctx.fillRect(190, row.y - 28, 580, 82);
+    ctx.strokeStyle = "#4c4940";
+    ctx.strokeRect(190, row.y - 28, 580, 82);
+    ctx.fillStyle = row.color;
+    ctx.beginPath();
+    ctx.arc(230, row.y + 12, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#141617";
+    ctx.font = "700 13px Trebuchet MS, sans-serif";
+    ctx.fillText(String(index + 1), 230, row.y + 17);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f0d7b6";
+    ctx.font = "700 13px Trebuchet MS, sans-serif";
+    ctx.fillText(row.title, 265, row.y + 4);
+    ctx.fillStyle = "#ada395";
+    ctx.font = "11px Trebuchet MS, sans-serif";
+    ctx.fillText(row.copy, 265, row.y + 24);
+    ctx.textAlign = "center";
+    if (index === 0) {
+      ctx.fillStyle = "#fff0a8";
+      ctx.fillRect(684, row.y + 8, 28, 5);
+      ctx.fillStyle = "#ef6e35";
+      ctx.fillRect(684, row.y + 17, 18, 4);
+    } else if (index === 1) {
+      const offset = (gameTime * 34) % 42;
+      ctx.strokeStyle = "#d18b53";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(680 + offset, row.y + 12);
+      ctx.lineTo(690 + offset, row.y + 12);
+      ctx.lineTo(684 + offset, row.y + 7);
+      ctx.moveTo(690 + offset, row.y + 12);
+      ctx.lineTo(684 + offset, row.y + 17);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    } else {
+      ctx.strokeStyle = "#9bc5ca";
+      ctx.beginPath();
+      ctx.moveTo(685, row.y + 22);
+      ctx.bezierCurveTo(675, row.y + 5, 700, row.y + 3, 688, row.y - 8);
+      ctx.stroke();
+    }
+  });
+  drawMenuButton(380, 535, 200, 46, "ENTER CHAMBER", `${Math.ceil(gameState.manualTimer)}s`);
+}
+
 function update(dt) {
   gameTime += dt;
   updateRestartTransition(dt);
@@ -1174,6 +1243,10 @@ function update(dt) {
       gameState.conveyorDirection *= -1;
       titlePulseTimer = 4;
     }
+  }
+  if (gameState.screen === "manual") {
+    gameState.manualTimer = Math.max(0, gameState.manualTimer - dt);
+    if (gameState.manualTimer === 0) gameState.screen = "game";
   }
   if (gameState.screen === "game" && gameState.timeLimit && gameState.elapsedTime >= gameState.timeLimit && !gameState.chamberCleared) {
     triggerThermalLoss("The chamber timer expired. The slag has locked the forge.");
