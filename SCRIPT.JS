@@ -27,10 +27,11 @@ const conveyors = [
   { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }
 ];
 const embers = [];
-const ashParticles = [];
+const particles = [];
 let emberSpawnTimer = 1.5;
 let gameTime = 0;
 let ashEmissionTimer = 0;
+let sparkEmissionTimer = 0;
 const WALLS = [
   { x: 24, y: 70, w: 912, h: 18 },
   { x: 24, y: 70, w: 18, h: 558 },
@@ -61,16 +62,52 @@ window.addEventListener("blur", () => keys.clear());
 
 function triggerActivation() {
   gameState.activationCount++;
-  if (gameState.activationCount % 3 === 0) gameState.conveyorDirection *= -1;
+  if (gameState.activationCount % 3 === 0) {
+    gameState.conveyorDirection *= -1;
+    conveyors.forEach((conveyor) => {
+      for (let index = 0; index < 12; index++) {
+        const along = (index + Math.random()) / 12;
+        emitParticle({
+          type: "steam",
+          x: conveyor.x + (conveyor.axis === "x" ? along * conveyor.w : conveyor.w / 2),
+          y: conveyor.y + (conveyor.axis === "y" ? along * conveyor.h : conveyor.h / 2),
+          vx: (Math.random() - 0.5) * 24,
+          vy: -24 - Math.random() * 35,
+          size: 5 + Math.random() * 7,
+          life: 0.65,
+          maxLife: 0.65
+        });
+      }
+    });
+  }
 }
 
-function drawAshParticle(particle) {
-  ctx.strokeStyle = `rgba(157, 190, 195, ${particle.life / particle.maxLife * 0.65})`;
-  ctx.lineWidth = particle.size;
-  ctx.beginPath();
-  ctx.moveTo(particle.x, particle.y);
-  ctx.lineTo(particle.x - particle.vx * 0.04, particle.y - particle.vy * 0.04);
-  ctx.stroke();
+function emitParticle(particle) {
+  if (particles.length >= 360) particles.shift();
+  particles.push(particle);
+}
+
+function drawParticle(particle) {
+  const opacity = Math.max(0, particle.life / particle.maxLife);
+  if (particle.type === "steam") {
+    ctx.strokeStyle = `rgba(224, 231, 226, ${opacity * 0.55})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size * (1.2 - opacity * 0.4), Math.PI * 0.15, Math.PI * 1.2);
+    ctx.stroke();
+  } else if (particle.type === "ash") {
+    ctx.strokeStyle = `rgba(157, 190, 195, ${opacity * 0.65})`;
+    ctx.lineWidth = particle.size;
+    ctx.beginPath();
+    ctx.moveTo(particle.x, particle.y);
+    ctx.lineTo(particle.x - particle.vx * 0.04, particle.y - particle.vy * 0.04);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = `rgba(255, ${130 + Math.floor(70 * opacity)}, 72, ${opacity})`;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size * opacity, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function overlaps(a, b) {
@@ -480,7 +517,7 @@ function drawRoom() {
   forgeLevers.forEach(drawForgeLever);
   draftVents.forEach(drawDraftVent);
   conveyors.forEach(drawConveyor);
-  ashParticles.forEach(drawAshParticle);
+  particles.forEach(drawParticle);
   embers.forEach(drawEmber);
   drawBlastDoor();
   ctx.fillStyle = "#cf8b45";
@@ -626,8 +663,9 @@ function update(dt) {
   if (activeVent) {
     player.chillTimer = 0.35;
     ashEmissionTimer -= dt;
-    if (ashEmissionTimer <= 0 && ashParticles.length < 140) {
-      ashParticles.push({
+    if (ashEmissionTimer <= 0) {
+      emitParticle({
+        type: "ash",
         x: activeVent.direction > 0 ? activeVent.x : activeVent.x + activeVent.w,
         y: activeVent.y + Math.random() * activeVent.h,
         vx: activeVent.direction * (100 + Math.random() * 80),
@@ -644,13 +682,27 @@ function update(dt) {
     player.heldEmber.temp -= baseRate * (activeVent ? 4.5 : 1) * dt;
     if (player.heldEmber.temp <= 0) player.heldEmber = null;
   }
-  ashParticles.forEach((particle) => {
+  sparkEmissionTimer -= dt;
+  if (sparkEmissionTimer <= 0) {
+    emitParticle({
+      type: "spark",
+      x: hearth.x + (Math.random() - 0.5) * 30,
+      y: hearth.y + 13,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -28 - Math.random() * 48,
+      size: 1.2 + Math.random() * 1.8,
+      life: 0.55,
+      maxLife: 0.55
+    });
+    sparkEmissionTimer = 0.09;
+  }
+  particles.forEach((particle) => {
     particle.x += particle.vx * dt;
     particle.y += particle.vy * dt;
     particle.life -= dt;
   });
-  for (let index = ashParticles.length - 1; index >= 0; index--) {
-    if (ashParticles[index].life <= 0) ashParticles.splice(index, 1);
+  for (let index = particles.length - 1; index >= 0; index--) {
+    if (particles[index].life <= 0) particles.splice(index, 1);
   }
   embers.forEach((ember) => {
     const force = conveyorForce({ x: ember.x - ember.w / 2, y: ember.y - ember.h / 2, w: ember.w, h: ember.h });
