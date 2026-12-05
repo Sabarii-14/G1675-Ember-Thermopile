@@ -511,6 +511,7 @@ function drawPlayer() {
 function render() {
   drawRoom();
   drawPlayer();
+  drawForgeLighting();
   drawHUD();
   if (gameState.chamberCleared) {
     ctx.fillStyle = "#090b0ddd";
@@ -523,6 +524,32 @@ function render() {
     ctx.font = "16px Trebuchet MS, sans-serif";
     ctx.fillText("The thermopile is alive. The forge is yours.", WIDTH / 2, HEIGHT / 2 + 25);
   }
+}
+
+function drawForgeLighting() {
+  ctx.save();
+  ctx.fillStyle = "rgba(4, 7, 9, 0.78)";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.globalCompositeOperation = "lighter";
+  addLight(hearth.x, hearth.y + 12, 210, "255, 112, 42", 0.72);
+  thermopiles.forEach((node) => addLight(node.x, node.y + 4, 105, "226, 146, 78", 0.22 + node.charge / 500));
+  const heldEmber = gameState.player.heldEmber;
+  if (heldEmber) {
+    const heat = Math.max(0, heldEmber.temp / heldEmber.maxTemp);
+    addLight(gameState.player.x + 17, gameState.player.y - 7, 90 + heat * 115, "255, 196, 114", 0.25 + heat * 0.55);
+  }
+  ctx.restore();
+}
+
+function addLight(x, y, radius, rgb, intensity) {
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  gradient.addColorStop(0, `rgba(${rgb}, ${intensity})`);
+  gradient.addColorStop(0.35, `rgba(${rgb}, ${intensity * 0.42})`);
+  gradient.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawHUD() {
