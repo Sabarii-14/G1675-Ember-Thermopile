@@ -32,7 +32,7 @@ const LEVELS = [
     conveyors: [{ x: 340, y: 440, w: 140, h: 52, axis: "x", baseDir: 1, speed: 62 }, { x: 600, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 54 }, { x: 700, y: 440, w: 110, h: 48, axis: "x", baseDir: -1, speed: 48 }]
   },
   {
-    name: "Counter-Flow Smeltery", ambientTemp: 16,
+    name: "Counter-Flow Smeltery", ambientTemp: 16, timeLimit: 180,
     hearths: [{ x: 330, y: 350 }, { x: 650, y: 350 }],
     thermopiles: [{ x: 180, y: 230 }, { x: 480, y: 220 }, { x: 780, y: 230 }],
     bellows: [{ x: 280, y: 525 }, { x: 680, y: 525 }],
@@ -41,7 +41,7 @@ const LEVELS = [
     conveyors: [{ x: 300, y: 430, w: 160, h: 48, axis: "x", baseDir: 1, speed: 68 }, { x: 500, y: 335, w: 55, h: 145, axis: "y", baseDir: -1, speed: 60 }, { x: 600, y: 430, w: 155, h: 48, axis: "x", baseDir: -1, speed: 62 }, { x: 445, y: 210, w: 70, h: 80, axis: "y", baseDir: 1, speed: 42 }]
   },
   {
-    name: "Twin Bellows Gauntlet", ambientTemp: 14,
+    name: "Twin Bellows Gauntlet", ambientTemp: 14, timeLimit: 150,
     hearths: [{ x: 340, y: 340 }, { x: 650, y: 340 }],
     thermopiles: [{ x: 170, y: 225 }, { x: 480, y: 220 }, { x: 790, y: 225 }],
     bellows: [{ x: 270, y: 520 }, { x: 430, y: 520 }, { x: 590, y: 520 }, { x: 740, y: 520 }],
@@ -50,7 +50,7 @@ const LEVELS = [
     conveyors: [{ x: 300, y: 440, w: 150, h: 48, axis: "x", baseDir: 1, speed: 68 }, { x: 510, y: 345, w: 55, h: 135, axis: "y", baseDir: -1, speed: 64 }, { x: 610, y: 430, w: 150, h: 48, axis: "x", baseDir: -1, speed: 70 }, { x: 430, y: 230, w: 55, h: 110, axis: "y", baseDir: 1, speed: 48 }]
   },
   {
-    name: "Grand Thermopile Core", ambientTemp: 12,
+    name: "Grand Thermopile Core", ambientTemp: 12, timeLimit: 120,
     hearths: [{ x: 330, y: 340 }, { x: 630, y: 340 }, { x: 480, y: 470 }],
     thermopiles: [{ x: 170, y: 220 }, { x: 375, y: 220 }, { x: 585, y: 220 }, { x: 790, y: 220 }],
     bellows: [{ x: 280, y: 525 }, { x: 480, y: 530 }, { x: 680, y: 525 }],
@@ -89,6 +89,9 @@ const gameState = window.gameState = {
   heatGradientTotal: 0,
   heatDeliveryCount: 0,
   chamberStars: 0,
+  thermalLoss: false,
+  failureReason: "",
+  timeLimit: 0,
   conveyorDirection: 1,
   ambientTemp: 20,
   doorUnlocked: false,
@@ -97,6 +100,8 @@ const gameState = window.gameState = {
 };
 
 let nextHearthIndex = 0;
+let restartTransition = 0;
+let restartFade = 0;
 
 function loadLevel(levelNumber) {
   const stage = LEVELS[levelNumber - 1];
@@ -110,6 +115,9 @@ function loadLevel(levelNumber) {
   gameState.heatGradientTotal = 0;
   gameState.heatDeliveryCount = 0;
   gameState.chamberStars = 0;
+  gameState.thermalLoss = false;
+  gameState.failureReason = "";
+  gameState.timeLimit = stage.timeLimit || 0;
   gameState.conveyorDirection = 1;
   gameState.doorUnlocked = false;
   gameState.chamberCleared = false;
@@ -138,11 +146,30 @@ function loadLevel(levelNumber) {
   nextHearthIndex = 0;
 }
 
+function restartCurrentLevel() {
+  if (restartTransition) return;
+  restartTransition = 1;
+}
+
+function updateRestartTransition(dt) {
+  if (restartTransition === 1) {
+    restartFade = Math.min(1, restartFade + dt * 2.5);
+    if (restartFade >= 1) {
+      loadLevel(gameState.level);
+      restartTransition = -1;
+    }
+  } else if (restartTransition === -1) {
+    restartFade = Math.max(0, restartFade - dt * 2.5);
+    if (restartFade === 0) restartTransition = 0;
+  }
+}
+
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
   if (!keys.has(key) && ["e", " "].includes(key)) interact();
   if (!keys.has(key) && key === "f") tossEmber();
+  if (!keys.has(key) && key === "r") restartCurrentLevel();
   keys.add(key);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -408,8 +435,26 @@ function transportTossedEmber(ember) {
 
 function spawnEmber() {
   if (!hearths.length) return;
-  const source = hearths[nextHearthIndex++ % hearths.length];
+  let source = null;
+  for (let attempt = 0; attempt < hearths.length; attempt++) {
+    const candidate = hearths[nextHearthIndex++ % hearths.length];
+    if (candidate.fuel > 0) {
+      source = candidate;
+      break;
+    }
+  }
+  if (!source) {
+    triggerThermalLoss("Every cinder hearth has burned out.");
+    return;
+  }
+  source.fuel--;
   embers.push({ x: source.x, y: source.y + 48, w: 14, h: 14, temp: 100, maxTemp: 100, decayRate: 6, baseDecayRate: 6 });
+}
+
+function triggerThermalLoss(reason) {
+  if (gameState.thermalLoss) return;
+  gameState.thermalLoss = true;
+  gameState.failureReason = reason;
 }
 
 function isNear(a, b, distance) {
@@ -884,6 +929,22 @@ function render() {
     ctx.font = "700 14px Trebuchet MS, sans-serif";
     ctx.fillText(`FORGE MASTER RATING  ${gameState.chamberStars} / 3  ·  ${gameState.totalActivations} ACTIONS  ·  ${Math.floor(gameState.elapsedTime)}s`, WIDTH / 2, HEIGHT / 2 + 55);
   }
+  if (gameState.thermalLoss) {
+    ctx.fillStyle = "#080a0dee";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "#e8875c";
+    ctx.textAlign = "center";
+    ctx.font = "700 30px Trebuchet MS, sans-serif";
+    ctx.fillText("TOTAL THERMAL LOSS", WIDTH / 2, HEIGHT / 2 - 16);
+    ctx.fillStyle = "#d1c2b1";
+    ctx.font = "15px Trebuchet MS, sans-serif";
+    ctx.fillText(gameState.failureReason, WIDTH / 2, HEIGHT / 2 + 12);
+    ctx.fillText("Press R to relight this chamber", WIDTH / 2, HEIGHT / 2 + 42);
+  }
+  if (restartFade > 0) {
+    ctx.fillStyle = `rgba(3, 5, 6, ${restartFade})`;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
 }
 
 function drawForgeLighting() {
@@ -927,6 +988,12 @@ function drawHUD() {
   ctx.fillStyle = "#9c958b";
   ctx.font = "11px Trebuchet MS, sans-serif";
   ctx.fillText(`AMBIENT  ${gameState.ambientTemp}°C`, 58, 47);
+  if (gameState.timeLimit) {
+    const remaining = Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedTime));
+    ctx.fillStyle = remaining < 20 ? "#e98268" : "#b9a990";
+    ctx.font = "10px Trebuchet MS, sans-serif";
+    ctx.fillText(`SLAG LOCK  ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`, 58, 63);
+  }
   ctx.textAlign = "center";
   ctx.fillStyle = "#d6c3aa";
   ctx.font = "700 9px Trebuchet MS, sans-serif";
@@ -971,7 +1038,14 @@ function drawHUD() {
 
 function update(dt) {
   gameTime += dt;
+  updateRestartTransition(dt);
+  if (restartTransition !== 0) return;
   if (!gameState.chamberCleared) gameState.elapsedTime += dt;
+  if (gameState.timeLimit && gameState.elapsedTime >= gameState.timeLimit && !gameState.chamberCleared) {
+    triggerThermalLoss("The chamber timer expired. The slag has locked the forge.");
+    return;
+  }
+  if (gameState.thermalLoss) return;
   if (gameState.chamberCleared) {
     gameState.levelTransitionTimer -= dt;
     if (gameState.levelTransitionTimer <= 0 && gameState.level < LEVELS.length) loadLevel(gameState.level + 1);
