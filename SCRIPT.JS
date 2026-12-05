@@ -275,11 +275,32 @@ function interact() {
 
 function drawHearth() {
   ctx.fillStyle = "#181512";
-  ctx.fillRect(hearth.x - 42, hearth.y - 27, 84, 72);
-  ctx.fillStyle = "#56514b";
-  ctx.fillRect(hearth.x - 38, hearth.y - 22, 76, 62);
-  ctx.fillStyle = "#272321";
+  ctx.fillRect(hearth.x - 44, hearth.y - 29, 88, 76);
+  ctx.fillStyle = "#77746b";
+  ctx.fillRect(hearth.x - 40, hearth.y - 25, 80, 68);
+  ctx.fillStyle = "#383b39";
+  ctx.fillRect(hearth.x - 36, hearth.y - 21, 72, 60);
+  drawRivets(hearth.x - 36, hearth.y - 21, 72, 60);
+  ctx.fillStyle = "#211d1a";
   ctx.fillRect(hearth.x - 29, hearth.y - 13, 58, 46);
+  ctx.fillStyle = "#663622";
+  ctx.fillRect(hearth.x - 25, hearth.y + 14, 50, 16);
+  ctx.shadowColor = "#ff6d2e";
+  ctx.shadowBlur = 12 + Math.sin(gameTime * 8) * 3;
+  for (let coal = 0; coal < 6; coal++) {
+    ctx.fillStyle = coal % 2 ? "#e45b2a" : "#ff9b43";
+    ctx.fillRect(hearth.x - 20 + coal * 8, hearth.y + 17 + (coal % 3) * 2, 6, 8);
+  }
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#9c9180";
+  ctx.lineWidth = 2;
+  for (let grate = -2; grate <= 2; grate++) {
+    ctx.beginPath();
+    ctx.moveTo(hearth.x + grate * 9, hearth.y + 13);
+    ctx.lineTo(hearth.x + grate * 9, hearth.y + 34);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
   ctx.fillStyle = "#713b27";
   ctx.beginPath();
   ctx.ellipse(hearth.x, hearth.y + 20, 23, 12, 0, 0, Math.PI * 2);
@@ -300,12 +321,27 @@ function drawHearth() {
 
 function drawThermopile(node, index) {
   ctx.fillStyle = "#141718";
-  ctx.fillRect(node.x - 25, node.y + 23, 50, 36);
-  ctx.fillStyle = "#8b5a35";
+  ctx.fillRect(node.x - 26, node.y + 23, 52, 36);
+  ctx.fillStyle = "#72756f";
+  ctx.fillRect(node.x - 20, node.y + 17, 40, 11);
+  drawRivets(node.x - 20, node.y + 17, 40, 11);
+  ctx.fillStyle = "#64452f";
   ctx.fillRect(node.x - 16, node.y - 7, 32, 34);
+  ctx.fillStyle = "#b56b38";
+  ctx.fillRect(node.x - 12, node.y - 12, 24, 39);
+  ctx.fillStyle = "#784328";
+  ctx.fillRect(node.x - 8, node.y - 9, 16, 33);
+  ctx.strokeStyle = "#e3a15e";
+  ctx.lineWidth = 2;
+  for (let coil = 0; coil < 5; coil++) {
+    ctx.beginPath();
+    ctx.ellipse(node.x, node.y - 6 + coil * 6, 12, 3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
   ctx.fillStyle = "#d1a269";
-  ctx.fillRect(node.x - 11, node.y - 13, 6, 43);
-  ctx.fillRect(node.x + 5, node.y - 13, 6, 43);
+  ctx.fillRect(node.x - 14, node.y - 13, 5, 43);
+  ctx.fillRect(node.x + 9, node.y - 13, 5, 43);
   ctx.fillStyle = "#5d6663";
   ctx.fillRect(node.x - 21, node.y + 25, 42, 8);
   ctx.fillStyle = "#c8b79e";
@@ -327,8 +363,13 @@ function drawBellows(station) {
   ctx.fillRect(station.x - 29, station.y + 13, 58, 22);
   ctx.fillStyle = "#554c41";
   ctx.fillRect(station.x - 24, station.y - 7 - lift, 48, 21 + lift);
-  ctx.fillStyle = "#9c7654";
-  ctx.fillRect(station.x - 19, station.y - 3 - lift, 38, 4);
+  for (let fold = 0; fold < 5; fold++) {
+    ctx.fillStyle = fold % 2 ? "#765b43" : "#a07a54";
+    ctx.fillRect(station.x - 20, station.y - 5 - lift + fold * 4, 40, 2);
+  }
+  ctx.fillStyle = "#c09261";
+  ctx.fillRect(station.x - 25, station.y - 9 - lift, 50, 4);
+  ctx.fillRect(station.x - 25, station.y + 12, 50, 4);
   ctx.fillStyle = "#323b3a";
   ctx.fillRect(station.x - 6, station.y - 20 - lift, 12, 14);
   ctx.fillStyle = "#d08c53";
@@ -539,21 +580,54 @@ function drawRoom() {
 
 function drawPlayer() {
   const player = gameState.player;
+  const moving = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].some((key) => keys.has(key));
+  const step = moving ? Math.sin(gameTime * 13) * 3 : 0;
   ctx.fillStyle = "#0008";
   ctx.beginPath();
   ctx.ellipse(player.x, player.y + 13, 14, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#7a3d27";
   ctx.fillRect(player.x - 10, player.y - 7, 20, 20);
+  ctx.fillStyle = "#343332";
+  ctx.fillRect(player.x - 11, player.y - 11, 22, 5);
+  ctx.fillStyle = "#bf824b";
+  ctx.fillRect(player.x - 8, player.y - 14, 16, 5);
   ctx.fillStyle = "#b76c3d";
   ctx.fillRect(player.x - 8, player.y - 15, 16, 11);
   ctx.fillStyle = "#dcb68a";
   ctx.fillRect(player.x - 5, player.y - 12, 3, 3);
   ctx.fillRect(player.x + 3, player.y - 12, 3, 3);
   ctx.fillStyle = "#29201c";
-  ctx.fillRect(player.x - 8, player.y + 12, 6, 5);
-  ctx.fillRect(player.x + 2, player.y + 12, 6, 5);
-  if (player.heldEmber) drawEmber({ ...player.heldEmber, x: player.x + 17, y: player.y - 7 });
+  ctx.fillRect(player.x - 8, player.y + 12 + step, 6, 5);
+  ctx.fillRect(player.x + 2, player.y + 12 - step, 6, 5);
+  ctx.fillStyle = "#806044";
+  ctx.fillRect(player.x - 11, player.y - 2, 5, 8);
+  if (player.heldEmber) {
+    const emberX = player.x + player.facingX * 17;
+    const emberY = player.y - 5 + player.facingY * 13;
+    ctx.strokeStyle = "#d5b078";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(player.x + player.facingX * 7, player.y - 1);
+    ctx.lineTo(emberX - player.facingX * 3, emberY);
+    ctx.moveTo(player.x + player.facingX * 7, player.y + 3);
+    ctx.lineTo(emberX - player.facingX * 3, emberY + 2);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    drawEmber({ ...player.heldEmber, x: emberX, y: emberY });
+  }
+}
+
+function drawRivets(x, y, w, h) {
+  const points = [[x + 5, y + 5], [x + w - 5, y + 5], [x + 5, y + h - 5], [x + w - 5, y + h - 5]];
+  points.forEach(([px, py]) => {
+    ctx.fillStyle = "#25292a";
+    ctx.beginPath();
+    ctx.arc(px, py, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c1b6a2";
+    ctx.fillRect(px - 1, py - 1, 1, 1);
+  });
 }
 
 function render() {
