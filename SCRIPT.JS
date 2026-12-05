@@ -6,25 +6,58 @@ const HEIGHT = canvas.height;
 const keys = new Set();
 const hearth = { x: 480, y: 337, w: 76, h: 62 };
 const blastDoor = { x: 450, y: 577, w: 60, h: 35, openProgress: 0 };
-const thermopiles = [
-  { x: 206, y: 250, w: 46, h: 58, charge: 0 },
-  { x: 754, y: 250, w: 46, h: 58, charge: 0 }
-];
-const bellows = [
-  { x: 330, y: 520, w: 52, h: 34, cooldown: 0, pulse: 0 },
-  { x: 700, y: 520, w: 52, h: 34, cooldown: 0, pulse: 0 }
-];
-const forgeLevers = [
-  { x: 510, y: 268, w: 24, h: 36, cooldown: 0, pull: 0 },
-  { x: 520, y: 505, w: 24, h: 36, cooldown: 0, pull: 0 }
-];
-const draftVents = [
-  { x: 485, y: 435, w: 116, h: 48, phase: "idle", timer: 3, direction: -1, rattle: 0 },
-  { x: 824, y: 375, w: 78, h: 112, phase: "idle", timer: 5, direction: 1, rattle: 0 }
-];
-const conveyors = [
-  { x: 350, y: 435, w: 130, h: 52, axis: "x", baseDir: 1, speed: 54 },
-  { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }
+let hearths = [hearth];
+let thermopiles = [];
+let bellows = [];
+let forgeLevers = [];
+let draftVents = [];
+let conveyors = [];
+const LEVELS = [
+  {
+    name: "Kindling Pit", ambientTemp: 20,
+    hearths: [{ x: 480, y: 337 }],
+    thermopiles: [{ x: 206, y: 250 }, { x: 754, y: 250 }],
+    bellows: [{ x: 330, y: 520 }, { x: 700, y: 520 }],
+    levers: [{ x: 510, y: 268 }, { x: 520, y: 505 }],
+    vents: [{ x: 485, y: 435, w: 116, h: 48, direction: -1 }, { x: 824, y: 375, w: 78, h: 112, direction: 1 }],
+    conveyors: [{ x: 350, y: 435, w: 130, h: 52, axis: "x", baseDir: 1, speed: 54 }, { x: 610, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 48 }]
+  },
+  {
+    name: "Cross-Draft Foundry", ambientTemp: 18,
+    hearths: [{ x: 480, y: 320 }],
+    thermopiles: [{ x: 180, y: 230 }, { x: 780, y: 230 }],
+    bellows: [{ x: 300, y: 525 }, { x: 660, y: 520 }],
+    levers: [{ x: 500, y: 255 }, { x: 520, y: 545 }],
+    vents: [{ x: 460, y: 420, w: 145, h: 50, direction: -1 }, { x: 330, y: 310, w: 70, h: 120, direction: 1 }, { x: 820, y: 350, w: 76, h: 112, direction: -1 }],
+    conveyors: [{ x: 340, y: 440, w: 140, h: 52, axis: "x", baseDir: 1, speed: 62 }, { x: 600, y: 335, w: 56, h: 145, axis: "y", baseDir: -1, speed: 54 }, { x: 700, y: 440, w: 110, h: 48, axis: "x", baseDir: -1, speed: 48 }]
+  },
+  {
+    name: "Counter-Flow Smeltery", ambientTemp: 16,
+    hearths: [{ x: 330, y: 350 }, { x: 650, y: 350 }],
+    thermopiles: [{ x: 180, y: 230 }, { x: 480, y: 220 }, { x: 780, y: 230 }],
+    bellows: [{ x: 280, y: 525 }, { x: 680, y: 525 }],
+    levers: [{ x: 480, y: 300 }, { x: 510, y: 545 }],
+    vents: [{ x: 410, y: 410, w: 135, h: 48, direction: 1 }, { x: 700, y: 330, w: 72, h: 112, direction: -1 }, { x: 250, y: 330, w: 72, h: 112, direction: 1 }],
+    conveyors: [{ x: 300, y: 430, w: 160, h: 48, axis: "x", baseDir: 1, speed: 68 }, { x: 500, y: 335, w: 55, h: 145, axis: "y", baseDir: -1, speed: 60 }, { x: 600, y: 430, w: 155, h: 48, axis: "x", baseDir: -1, speed: 62 }, { x: 445, y: 210, w: 70, h: 80, axis: "y", baseDir: 1, speed: 42 }]
+  },
+  {
+    name: "Twin Bellows Gauntlet", ambientTemp: 14,
+    hearths: [{ x: 340, y: 340 }, { x: 650, y: 340 }],
+    thermopiles: [{ x: 170, y: 225 }, { x: 480, y: 220 }, { x: 790, y: 225 }],
+    bellows: [{ x: 270, y: 520 }, { x: 430, y: 520 }, { x: 590, y: 520 }, { x: 740, y: 520 }],
+    levers: [{ x: 500, y: 260 }, { x: 510, y: 570 }],
+    vents: [{ x: 460, y: 430, w: 126, h: 48, direction: -1 }, { x: 300, y: 300, w: 70, h: 110, direction: 1 }, { x: 650, y: 300, w: 70, h: 110, direction: -1 }, { x: 820, y: 360, w: 68, h: 116, direction: 1 }],
+    conveyors: [{ x: 300, y: 440, w: 150, h: 48, axis: "x", baseDir: 1, speed: 68 }, { x: 510, y: 345, w: 55, h: 135, axis: "y", baseDir: -1, speed: 64 }, { x: 610, y: 430, w: 150, h: 48, axis: "x", baseDir: -1, speed: 70 }, { x: 430, y: 230, w: 55, h: 110, axis: "y", baseDir: 1, speed: 48 }]
+  },
+  {
+    name: "Grand Thermopile Core", ambientTemp: 12,
+    hearths: [{ x: 330, y: 340 }, { x: 630, y: 340 }, { x: 480, y: 470 }],
+    thermopiles: [{ x: 170, y: 220 }, { x: 375, y: 220 }, { x: 585, y: 220 }, { x: 790, y: 220 }],
+    bellows: [{ x: 280, y: 525 }, { x: 480, y: 530 }, { x: 680, y: 525 }],
+    levers: [{ x: 480, y: 270 }, { x: 510, y: 570 }, { x: 810, y: 515 }],
+    vents: [{ x: 440, y: 420, w: 140, h: 50, direction: -1 }, { x: 250, y: 300, w: 70, h: 112, direction: 1 }, { x: 640, y: 300, w: 70, h: 112, direction: -1 }, { x: 820, y: 350, w: 70, h: 110, direction: 1 }, { x: 70, y: 360, w: 70, h: 110, direction: -1 }],
+    conveyors: [{ x: 300, y: 435, w: 150, h: 48, axis: "x", baseDir: 1, speed: 74 }, { x: 510, y: 340, w: 56, h: 140, axis: "y", baseDir: -1, speed: 68 }, { x: 610, y: 435, w: 150, h: 48, axis: "x", baseDir: -1, speed: 72 }, { x: 420, y: 220, w: 50, h: 100, axis: "y", baseDir: 1, speed: 52 }, { x: 520, y: 220, w: 50, h: 100, axis: "y", baseDir: -1, speed: 52 }]
+  }
 ];
 const embers = [];
 const particles = [];
@@ -49,6 +82,7 @@ const WALLS = [
 
 const gameState = window.gameState = {
   level: 1,
+  levelName: LEVELS[0].name,
   activationCount: 0,
   conveyorDirection: 1,
   ambientTemp: 20,
@@ -56,6 +90,43 @@ const gameState = window.gameState = {
   chamberCleared: false,
   player: { x: 95, y: 540, w: 22, h: 28, speed: 190, chillTimer: 0, facingX: 1, facingY: 0, heldEmber: null }
 };
+
+let nextHearthIndex = 0;
+
+function loadLevel(levelNumber) {
+  const stage = LEVELS[levelNumber - 1];
+  if (!stage) throw new RangeError(`Unknown forge level: ${levelNumber}`);
+  gameState.level = levelNumber;
+  gameState.levelName = stage.name;
+  gameState.ambientTemp = stage.ambientTemp;
+  gameState.activationCount = 0;
+  gameState.conveyorDirection = 1;
+  gameState.doorUnlocked = false;
+  gameState.chamberCleared = false;
+  gameState.levelTransitionTimer = 0;
+  gameState.player.x = 95;
+  gameState.player.y = 540;
+  gameState.player.heldEmber = null;
+  gameState.player.chillTimer = 0;
+  blastDoor.x = 450;
+  blastDoor.y = 577;
+  blastDoor.openProgress = 0;
+  hearths.length = 0;
+  stage.hearths.forEach((point, index) => {
+    const source = index === 0 ? hearth : { w: 76, h: 62 };
+    Object.assign(source, point, { fuel: 12, maxFuel: 12 });
+    hearths.push(source);
+  });
+  thermopiles = stage.thermopiles.map((node) => ({ ...node, w: 46, h: 58, charge: 0 }));
+  bellows = stage.bellows.map((station) => ({ ...station, w: 52, h: 34, cooldown: 0, pulse: 0 }));
+  forgeLevers = stage.levers.map((lever) => ({ ...lever, w: 24, h: 36, cooldown: 0, pull: 0 }));
+  draftVents = stage.vents.map((vent, index) => ({ ...vent, phase: "idle", timer: 3 + index * 1.2, rattle: 0 }));
+  conveyors = stage.conveyors.map((belt) => ({ ...belt }));
+  embers.length = 0;
+  particles.length = 0;
+  emberSpawnTimer = 1.5;
+  nextHearthIndex = 0;
+}
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
@@ -301,7 +372,9 @@ function transportTossedEmber(ember) {
 }
 
 function spawnEmber() {
-  embers.push({ x: hearth.x, y: hearth.y + 48, w: 14, h: 14, temp: 100, maxTemp: 100, decayRate: 6, baseDecayRate: 6 });
+  if (!hearths.length) return;
+  const source = hearths[nextHearthIndex++ % hearths.length];
+  embers.push({ x: source.x, y: source.y + 48, w: 14, h: 14, temp: 100, maxTemp: 100, decayRate: 6, baseDecayRate: 6 });
 }
 
 function isNear(a, b, distance) {
@@ -363,50 +436,50 @@ function interact() {
   }
 }
 
-function drawHearth() {
+function drawHearth(source) {
   ctx.fillStyle = "#181512";
-  ctx.fillRect(hearth.x - 44, hearth.y - 29, 88, 76);
+  ctx.fillRect(source.x - 44, source.y - 29, 88, 76);
   ctx.fillStyle = "#77746b";
-  ctx.fillRect(hearth.x - 40, hearth.y - 25, 80, 68);
+  ctx.fillRect(source.x - 40, source.y - 25, 80, 68);
   ctx.fillStyle = "#383b39";
-  ctx.fillRect(hearth.x - 36, hearth.y - 21, 72, 60);
-  drawRivets(hearth.x - 36, hearth.y - 21, 72, 60);
+  ctx.fillRect(source.x - 36, source.y - 21, 72, 60);
+  drawRivets(source.x - 36, source.y - 21, 72, 60);
   ctx.fillStyle = "#211d1a";
-  ctx.fillRect(hearth.x - 29, hearth.y - 13, 58, 46);
+  ctx.fillRect(source.x - 29, source.y - 13, 58, 46);
   ctx.fillStyle = "#663622";
-  ctx.fillRect(hearth.x - 25, hearth.y + 14, 50, 16);
+  ctx.fillRect(source.x - 25, source.y + 14, 50, 16);
   ctx.shadowColor = "#ff6d2e";
   ctx.shadowBlur = 12 + Math.sin(gameTime * 8) * 3;
   for (let coal = 0; coal < 6; coal++) {
     ctx.fillStyle = coal % 2 ? "#e45b2a" : "#ff9b43";
-    ctx.fillRect(hearth.x - 20 + coal * 8, hearth.y + 17 + (coal % 3) * 2, 6, 8);
+    ctx.fillRect(source.x - 20 + coal * 8, source.y + 17 + (coal % 3) * 2, 6, 8);
   }
   ctx.shadowBlur = 0;
   ctx.strokeStyle = "#9c9180";
   ctx.lineWidth = 2;
   for (let grate = -2; grate <= 2; grate++) {
     ctx.beginPath();
-    ctx.moveTo(hearth.x + grate * 9, hearth.y + 13);
-    ctx.lineTo(hearth.x + grate * 9, hearth.y + 34);
+    ctx.moveTo(source.x + grate * 9, source.y + 13);
+    ctx.lineTo(source.x + grate * 9, source.y + 34);
     ctx.stroke();
   }
   ctx.lineWidth = 1;
   ctx.fillStyle = "#713b27";
   ctx.beginPath();
-  ctx.ellipse(hearth.x, hearth.y + 20, 23, 12, 0, 0, Math.PI * 2);
+  ctx.ellipse(source.x, source.y + 20, 23, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#ef7335";
   ctx.beginPath();
-  ctx.ellipse(hearth.x, hearth.y + 17, 15, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(source.x, source.y + 17, 15, 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#ffc26b";
   ctx.beginPath();
-  ctx.ellipse(hearth.x, hearth.y + 15, 7, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(source.x, source.y + 15, 7, 4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#d1b99b";
   ctx.font = "10px Trebuchet MS, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("CINDER HEARTH", hearth.x, hearth.y - 32);
+  ctx.fillText("CINDER HEARTH", source.x, source.y - 32);
 }
 
 function drawThermopile(node, index) {
@@ -667,7 +740,7 @@ function drawRoom() {
     ctx.fillStyle = "#292e2d";
     ctx.fillRect(wall.x, wall.y + 4, wall.w, wall.h - 4);
   });
-  drawHearth();
+  hearths.forEach(drawHearth);
   thermopiles.forEach(drawThermopile);
   bellows.forEach(drawBellows);
   forgeLevers.forEach(drawForgeLever);
@@ -775,7 +848,7 @@ function render() {
     ctx.fillText("CHAMBER CLEARED", WIDTH / 2, HEIGHT / 2 - 8);
     ctx.fillStyle = "#c8b7a3";
     ctx.font = "16px Trebuchet MS, sans-serif";
-    ctx.fillText("The thermopile is alive. The forge is yours.", WIDTH / 2, HEIGHT / 2 + 25);
+    ctx.fillText(gameState.level < LEVELS.length ? `Next chamber: ${LEVELS[gameState.level].name}` : "The forge is yours.", WIDTH / 2, HEIGHT / 2 + 25);
   }
 }
 
@@ -784,7 +857,7 @@ function drawForgeLighting() {
   ctx.fillStyle = "rgba(4, 7, 9, 0.78)";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.globalCompositeOperation = "lighter";
-  addLight(hearth.x, hearth.y + 12, 210, "255, 112, 42", 0.72);
+  hearths.forEach((source) => addLight(source.x, source.y + 12, 210, "255, 112, 42", 0.72));
   thermopiles.forEach((node) => addLight(node.x, node.y + 4, 105, "226, 146, 78", 0.22 + node.charge / 500));
   const heldEmber = gameState.player.heldEmber;
   if (heldEmber) {
@@ -816,7 +889,7 @@ function drawHUD() {
   ctx.textAlign = "left";
   ctx.fillStyle = "#e7d8c3";
   ctx.font = "700 14px Trebuchet MS, sans-serif";
-  ctx.fillText(`FORGE FLOOR 0${gameState.level}`, 58, 25);
+  ctx.fillText(`0${gameState.level}  ${gameState.levelName.toUpperCase()}`, 58, 25);
   ctx.fillStyle = "#9c958b";
   ctx.font = "11px Trebuchet MS, sans-serif";
   ctx.fillText(`AMBIENT  ${gameState.ambientTemp}°C`, 58, 47);
@@ -864,13 +937,18 @@ function drawHUD() {
 
 function update(dt) {
   gameTime += dt;
-  if (gameState.chamberCleared) return;
+  if (gameState.chamberCleared) {
+    gameState.levelTransitionTimer -= dt;
+    if (gameState.levelTransitionTimer <= 0 && gameState.level < LEVELS.length) loadLevel(gameState.level + 1);
+    return;
+  }
   const player = gameState.player;
   player.chillTimer = Math.max(0, player.chillTimer - dt);
   updatePlayer(dt);
   if (gameState.doorUnlocked) blastDoor.openProgress = Math.min(1, blastDoor.openProgress + dt / 1.5);
   if (gameState.doorUnlocked && gameState.player.y > 597 && Math.abs(gameState.player.x - 480) < 34) {
     gameState.chamberCleared = true;
+    gameState.levelTransitionTimer = 2.2;
   }
   bellows.forEach((station) => {
     station.cooldown = Math.max(0, station.cooldown - dt);
@@ -927,10 +1005,11 @@ function update(dt) {
   }
   sparkEmissionTimer -= dt;
   if (sparkEmissionTimer <= 0) {
+    const source = hearths[0];
     emitParticle({
       type: "spark",
-      x: hearth.x + (Math.random() - 0.5) * 30,
-      y: hearth.y + 13,
+      x: source.x + (Math.random() - 0.5) * 30,
+      y: source.y + 13,
       vx: (Math.random() - 0.5) * 18,
       vy: -28 - Math.random() * 48,
       size: 1.2 + Math.random() * 1.8,
@@ -978,6 +1057,7 @@ function gameLoop(timestamp) {
   cameraShake = Math.max(0, cameraShake - dt);
   if (hitStopTimer === 0) update(dt);
   render();
+  loadLevel(1);
   requestAnimationFrame(gameLoop);
 }
 
