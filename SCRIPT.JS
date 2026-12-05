@@ -95,6 +95,7 @@ const gameState = window.gameState = {
   screen: "title",
   manualTimer: 0,
   unlockedLevel: 1,
+  audioMuted: false,
   conveyorDirection: 1,
   ambientTemp: 20,
   doorUnlocked: false,
@@ -106,6 +107,7 @@ let nextHearthIndex = 0;
 let restartTransition = 0;
 let restartFade = 0;
 let titlePulseTimer = 4;
+let levelSelectReturnScreen = "title";
 
 function loadLevel(levelNumber) {
   const stage = LEVELS[levelNumber - 1];
@@ -174,6 +176,10 @@ window.addEventListener("keydown", (event) => {
   if (gameState.screen === "title" && key === "enter") startGame();
   else if (gameState.screen === "manual" && ["enter", " "].includes(key)) gameState.screen = "game";
   else if (gameState.screen === "controls" && key === "escape") gameState.screen = "title";
+  else if (gameState.screen === "game" && key === "escape") {
+    gameState.screen = "pause";
+    keys.clear();
+  } else if (gameState.screen === "pause" && key === "escape") gameState.screen = "game";
   else if (gameState.screen === "game" && !keys.has(key) && ["e", " "].includes(key)) interact();
   else if (gameState.screen === "game" && !keys.has(key) && key === "f") tossEmber();
   else if (gameState.screen === "game" && !keys.has(key) && key === "r") restartCurrentLevel();
@@ -195,11 +201,11 @@ function handleCanvasPointer(event) {
   const y = (event.clientY - bounds.top) * HEIGHT / bounds.height;
   if (gameState.screen === "title") {
     if (x >= 360 && x <= 600 && y >= 340 && y <= 400) startGame();
-    else if (x >= 300 && x <= 465 && y >= 425 && y <= 485) gameState.screen = "levelSelect";
+    else if (x >= 300 && x <= 465 && y >= 425 && y <= 485) openLevelSelect("title");
     else if (x >= 495 && x <= 660 && y >= 425 && y <= 485) gameState.screen = "controls";
   } else if (gameState.screen === "levelSelect") {
     if (x < 350 && y < 120) {
-      gameState.screen = "title";
+      gameState.screen = levelSelectReturnScreen;
       return;
     }
     const levelIndex = Math.floor((y - 150) / 66);
@@ -208,9 +214,25 @@ function handleCanvasPointer(event) {
     }
   } else if (gameState.screen === "controls" && x < 350 && y < 120) {
     gameState.screen = "title";
+  } else if (gameState.screen === "pause") {
+    if (x >= 360 && x <= 600 && y >= 230 && y <= 288) gameState.screen = "game";
+    else if (x >= 360 && x <= 600 && y >= 300 && y <= 358) {
+      gameState.screen = "game";
+      restartCurrentLevel();
+    } else if (x >= 360 && x <= 600 && y >= 370 && y <= 428) {
+      audioMuted = !audioMuted;
+      gameState.audioMuted = audioMuted;
+    } else if (x >= 360 && x <= 600 && y >= 440 && y <= 498) {
+      openLevelSelect("pause");
+    }
   } else if (gameState.screen === "manual" && y >= 515 && y <= 590) {
     gameState.screen = "game";
   }
+}
+
+function openLevelSelect(returnScreen) {
+  levelSelectReturnScreen = returnScreen;
+  gameState.screen = "levelSelect";
 }
 
 function triggerActivation() {
@@ -992,6 +1014,7 @@ function render() {
   else if (gameState.screen === "levelSelect") drawLevelSelectScreen();
   else if (gameState.screen === "controls") drawControlsScreen();
   else if (gameState.screen === "manual") drawManualScreen();
+  else if (gameState.screen === "pause") drawPauseScreen();
 }
 
 function drawForgeLighting() {
@@ -1148,7 +1171,7 @@ function drawLevelSelectScreen() {
   }
   ctx.fillStyle = "#cf9c6a";
   ctx.font = "12px Trebuchet MS, sans-serif";
-  ctx.fillText("← BACK", 105, 90);
+  ctx.fillText("BACK", 105, 90);
 }
 
 function drawControlsScreen() {
@@ -1232,10 +1255,24 @@ function drawManualScreen() {
   drawMenuButton(380, 535, 200, 46, "ENTER CHAMBER", `${Math.ceil(gameState.manualTimer)}s`);
 }
 
+function drawPauseScreen() {
+  ctx.fillStyle = "rgba(5, 8, 9, 0.9)";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f0d7b6";
+  ctx.font = "700 30px Trebuchet MS, sans-serif";
+  ctx.fillText("FORGE PAUSED", WIDTH / 2, 185);
+  drawMenuButton(360, 230, 240, 58, "RESUME", "Esc");
+  drawMenuButton(360, 300, 240, 58, "RESTART CHAMBER", "R");
+  drawMenuButton(360, 370, 240, 58, `SOUND  ${audioMuted ? "OFF" : "ON"}`, "Toggle procedural effects");
+  drawMenuButton(360, 440, 240, 58, "CHAMBER SELECT", `${gameState.unlockedLevel} / ${LEVELS.length} UNLOCKED`);
+}
+
 function update(dt) {
   gameTime += dt;
   updateRestartTransition(dt);
   if (restartTransition !== 0) return;
+  if (gameState.screen === "pause") return;
   if (gameState.screen === "game" && !gameState.chamberCleared) gameState.elapsedTime += dt;
   if (gameState.screen === "title") {
     titlePulseTimer -= dt;
