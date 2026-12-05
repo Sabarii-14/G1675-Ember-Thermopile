@@ -5,6 +5,10 @@ const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const keys = new Set();
 const hearth = { x: 480, y: 337, w: 76, h: 62 };
+const thermopiles = [
+  { x: 206, y: 250, w: 46, h: 58, charge: 0 },
+  { x: 754, y: 250, w: 46, h: 58, charge: 0 }
+];
 const embers = [];
 let emberSpawnTimer = 1.5;
 const WALLS = [
@@ -68,6 +72,13 @@ function isNear(a, b, distance) {
 function interact() {
   const player = gameState.player;
   if (player.heldEmber) {
+    const node = thermopiles.find((candidate) => candidate.charge < 100 && isNear(player, candidate, 42));
+    if (node) {
+      const deltaT = Math.max(0, player.heldEmber.temp - gameState.ambientTemp);
+      node.charge = Math.min(100, node.charge + deltaT * 0.65);
+      player.heldEmber = null;
+      return;
+    }
     embers.push({
       ...player.heldEmber,
       x: player.x + 18,
@@ -103,6 +114,29 @@ function drawHearth() {
   ctx.font = "10px Trebuchet MS, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("CINDER HEARTH", hearth.x, hearth.y - 32);
+}
+
+function drawThermopile(node, index) {
+  ctx.fillStyle = "#141718";
+  ctx.fillRect(node.x - 25, node.y + 23, 50, 36);
+  ctx.fillStyle = "#8b5a35";
+  ctx.fillRect(node.x - 16, node.y - 7, 32, 34);
+  ctx.fillStyle = "#d1a269";
+  ctx.fillRect(node.x - 11, node.y - 13, 6, 43);
+  ctx.fillRect(node.x + 5, node.y - 13, 6, 43);
+  ctx.fillStyle = "#5d6663";
+  ctx.fillRect(node.x - 21, node.y + 25, 42, 8);
+  ctx.fillStyle = "#c8b79e";
+  ctx.textAlign = "center";
+  ctx.font = "10px Trebuchet MS, sans-serif";
+  ctx.fillText(`THERMOPILE ${index + 1}`, node.x, node.y - 21);
+  ctx.fillStyle = "#131414";
+  ctx.fillRect(node.x - 24, node.y + 37, 48, 7);
+  ctx.fillStyle = node.charge >= 100 ? "#a8ce80" : "#e59a50";
+  ctx.fillRect(node.x - 23, node.y + 38, 46 * node.charge / 100, 5);
+  ctx.fillStyle = "#eee1cb";
+  ctx.font = "9px Trebuchet MS, sans-serif";
+  ctx.fillText(`${Math.floor(node.charge)}%`, node.x, node.y + 55);
 }
 
 function drawEmber(ember) {
@@ -165,6 +199,7 @@ function drawRoom() {
     ctx.fillRect(wall.x, wall.y + 4, wall.w, wall.h - 4);
   });
   drawHearth();
+  thermopiles.forEach(drawThermopile);
   embers.forEach(drawEmber);
   ctx.fillStyle = "#797c76";
   ctx.fillRect(441, 587, 78, 23);
