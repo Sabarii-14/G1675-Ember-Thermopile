@@ -84,6 +84,11 @@ const gameState = window.gameState = {
   level: 1,
   levelName: LEVELS[0].name,
   activationCount: 0,
+  totalActivations: 0,
+  elapsedTime: 0,
+  heatGradientTotal: 0,
+  heatDeliveryCount: 0,
+  chamberStars: 0,
   conveyorDirection: 1,
   ambientTemp: 20,
   doorUnlocked: false,
@@ -100,6 +105,11 @@ function loadLevel(levelNumber) {
   gameState.levelName = stage.name;
   gameState.ambientTemp = stage.ambientTemp;
   gameState.activationCount = 0;
+  gameState.totalActivations = 0;
+  gameState.elapsedTime = 0;
+  gameState.heatGradientTotal = 0;
+  gameState.heatDeliveryCount = 0;
+  gameState.chamberStars = 0;
   gameState.conveyorDirection = 1;
   gameState.doorUnlocked = false;
   gameState.chamberCleared = false;
@@ -140,6 +150,7 @@ window.addEventListener("blur", () => keys.clear());
 
 function triggerActivation() {
   gameState.activationCount++;
+  gameState.totalActivations++;
   if (gameState.activationCount % 3 === 0) {
     gameState.conveyorDirection *= -1;
     playSound("clank");
@@ -161,6 +172,34 @@ function triggerActivation() {
         });
       }
     });
+  }
+}
+
+function chargeThermopile(node, ember) {
+  const deltaT = Math.max(0, ember.temp - gameState.ambientTemp);
+  node.charge = Math.min(100, node.charge + deltaT * 0.65);
+  gameState.heatGradientTotal += deltaT;
+  gameState.heatDeliveryCount++;
+  if (deltaT > 0) {
+    triggerActivation();
+    playSound("charge");
+  }
+  if (thermopiles.every((candidate) => candidate.charge >= 100)) unlockBlastDoor();
+}
+
+function unlockBlastDoor() {
+  if (gameState.doorUnlocked) return;
+  gameState.doorUnlocked = true;
+  const averageGradient = gameState.heatDeliveryCount
+    ? gameState.heatGradientTotal / gameState.heatDeliveryCount
+    : 0;
+  const efficientLimit = thermopiles.length * 2;
+  if (gameState.totalActivations <= efficientLimit * 1.25 && averageGradient >= 65) {
+    gameState.chamberStars = 3;
+  } else if (gameState.totalActivations <= efficientLimit * 2 && averageGradient >= 40) {
+    gameState.chamberStars = 2;
+  } else {
+    gameState.chamberStars = 1;
   }
 }
 
@@ -339,16 +378,12 @@ function transportTossedEmber(ember) {
   );
   if (nodeIndex !== -1) {
     const node = thermopiles[nodeIndex];
-    const deltaT = Math.max(0, ember.temp - gameState.ambientTemp);
     if (ember.temp > 85) {
       cameraShake = Math.max(cameraShake, 0.16);
       hitStopTimer = Math.max(hitStopTimer, 0.04);
       hitStopFlash = 0.08;
     }
-    node.charge = Math.min(100, node.charge + deltaT * 0.65);
-    if (deltaT > 0) triggerActivation();
-    if (deltaT > 0) playSound("charge");
-    if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
+    chargeThermopile(node, ember);
     return true;
   }
   const station = bellows.find((candidate) =>
@@ -394,12 +429,8 @@ function interact() {
   if (player.heldEmber) {
     const node = thermopiles.find((candidate) => candidate.charge < 100 && isNear(player, candidate, 42));
     if (node) {
-      const deltaT = Math.max(0, player.heldEmber.temp - gameState.ambientTemp);
-      node.charge = Math.min(100, node.charge + deltaT * 0.65);
+      chargeThermopile(node, player.heldEmber);
       player.heldEmber = null;
-      if (deltaT > 0) triggerActivation();
-      if (deltaT > 0) playSound("charge");
-      if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
       return;
     }
     const station = bellows.find((candidate) => isNear(player, candidate, 42));
@@ -849,6 +880,9 @@ function render() {
     ctx.fillStyle = "#c8b7a3";
     ctx.font = "16px Trebuchet MS, sans-serif";
     ctx.fillText(gameState.level < LEVELS.length ? `Next chamber: ${LEVELS[gameState.level].name}` : "The forge is yours.", WIDTH / 2, HEIGHT / 2 + 25);
+    ctx.fillStyle = "#efb874";
+    ctx.font = "700 14px Trebuchet MS, sans-serif";
+    ctx.fillText(`FORGE MASTER RATING  ${gameState.chamberStars} / 3  ·  ${gameState.totalActivations} ACTIONS  ·  ${Math.floor(gameState.elapsedTime)}s`, WIDTH / 2, HEIGHT / 2 + 55);
   }
 }
 
@@ -937,6 +971,7 @@ function drawHUD() {
 
 function update(dt) {
   gameTime += dt;
+  if (!gameState.chamberCleared) gameState.elapsedTime += dt;
   if (gameState.chamberCleared) {
     gameState.levelTransitionTimer -= dt;
     if (gameState.levelTransitionTimer <= 0 && gameState.level < LEVELS.length) loadLevel(gameState.level + 1);
@@ -1057,8 +1092,8 @@ function gameLoop(timestamp) {
   cameraShake = Math.max(0, cameraShake - dt);
   if (hitStopTimer === 0) update(dt);
   render();
-  loadLevel(1);
   requestAnimationFrame(gameLoop);
 }
 
+loadLevel(1);
 requestAnimationFrame(gameLoop);
