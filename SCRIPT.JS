@@ -44,6 +44,11 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener("blur", () => keys.clear());
 
+function triggerActivation() {
+  gameState.activationCount++;
+  if (gameState.activationCount % 3 === 0) gameState.conveyorDirection *= -1;
+}
+
 function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -106,6 +111,7 @@ function interact() {
       const deltaT = Math.max(0, player.heldEmber.temp - gameState.ambientTemp);
       node.charge = Math.min(100, node.charge + deltaT * 0.65);
       player.heldEmber = null;
+      if (deltaT > 0) triggerActivation();
       if (thermopiles.every((candidate) => candidate.charge >= 100)) gameState.doorUnlocked = true;
       return;
     }
@@ -329,6 +335,7 @@ function drawPlayer() {
 function render() {
   drawRoom();
   drawPlayer();
+  drawHUD();
   if (gameState.chamberCleared) {
     ctx.fillStyle = "#090b0ddd";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -340,6 +347,38 @@ function render() {
     ctx.font = "16px Trebuchet MS, sans-serif";
     ctx.fillText("The thermopile is alive. The forge is yours.", WIDTH / 2, HEIGHT / 2 + 25);
   }
+}
+
+function drawHUD() {
+  ctx.fillStyle = "#101314";
+  ctx.fillRect(42, 0, 876, 68);
+  ctx.strokeStyle = "#383d3c";
+  ctx.beginPath();
+  ctx.moveTo(42, 68);
+  ctx.lineTo(918, 68);
+  ctx.stroke();
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#e7d8c3";
+  ctx.font = "700 14px Trebuchet MS, sans-serif";
+  ctx.fillText(`FORGE FLOOR 0${gameState.level}`, 58, 25);
+  ctx.fillStyle = "#9c958b";
+  ctx.font = "11px Trebuchet MS, sans-serif";
+  ctx.fillText(`AMBIENT  ${gameState.ambientTemp}°C`, 58, 47);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#d6c3aa";
+  ctx.font = "11px Trebuchet MS, sans-serif";
+  ctx.fillText("ACTIVATIONS", 480, 20);
+  ctx.fillStyle = "#f3a75d";
+  ctx.font = "700 19px Trebuchet MS, sans-serif";
+  ctx.fillText(String(gameState.activationCount).padStart(2, "0"), 480, 44);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#9c958b";
+  ctx.font = "11px Trebuchet MS, sans-serif";
+  const flow = gameState.conveyorDirection > 0 ? "FORWARD" : "REVERSED";
+  ctx.fillText(`BELTS  ${flow}`, 902, 25);
+  const ember = gameState.player.heldEmber;
+  ctx.fillStyle = ember ? emberColor(Math.max(0, ember.temp / ember.maxTemp)) : "#777";
+  ctx.fillText(ember ? `HELD EMBER  ${Math.ceil(ember.temp)}°C` : "HANDS FREE", 902, 47);
 }
 
 function update(dt) {
